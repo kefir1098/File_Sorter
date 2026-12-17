@@ -1,0 +1,39 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="DateiOrdnerAssistent.Desktop.Views.ConfirmSortWindow"
+        Title="Confirm sorting"
+        Width="520"
+        SizeToContent="Height"
+        WindowStartupLocation="CenterOwner"
+        CanResize="False">
+  <Border Padding="24" Background="{StaticResource BgPageBrush}">
+    <StackPanel Spacing="16">
+      <StackPanel Spacing="4">
+        <TextBlock Text="Confirm sorting"
+                   FontSize="17"
+                   FontWeight="SemiBold"
+                   LetterSpacing="-0.3"
+                   Foreground="{StaticResource InkPrimaryBrush}" />
+        <TextBlock Text="Review the summary before moving files."
+                   FontSize="12.5"
+                   Foreground="{StaticResource InkSecondaryBrush}" />
+      </StackPanel>
+
+      <Border Classes="SubtleBox">
+        <TextBlock x:Name="SummaryTextBlock"
+                   TextWrapping="Wrap"
+                   LineHeight="21"
+                   Foreground="{StaticResource InkPrimaryBrush}" />
+      </Border>
+
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10">
+        <Button Content="Cancel"
+                Classes="SecondaryBtn"
+                Click="OnCancelClick" />
+        <Button Content="Sort Now"
+                Classes="PrimaryBtn"
+                Click="OnConfirmClick" />
+      </StackPanel>
+    </StackPanel>
+  </Border>
+</Window>

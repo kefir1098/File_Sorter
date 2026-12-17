@@ -1,0 +1,90 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:DateiOrdnerAssistent.Desktop.ViewModels"
+        x:Class="DateiOrdnerAssistent.Desktop.Views.RulesWindow"
+        x:DataType="vm:RulesViewModel"
+        Title="Document subfolder rules"
+        Width="680"
+        Height="540"
+        MinWidth="540"
+        MinHeight="420"
+        WindowStartupLocation="CenterOwner">
+  <Border Background="{StaticResource BgPageBrush}" Padding="22">
+    <Grid RowDefinitions="Auto,*,Auto">
+      <StackPanel Grid.Row="0" Spacing="8" Margin="0,0,0,14">
+        <TextBlock Text="Document subfolder rules"
+                   FontSize="17"
+                   FontWeight="SemiBold"
+                   LetterSpacing="-0.3"
+                   Foreground="{StaticResource InkPrimaryBrush}" />
+        <TextBlock Text="Documents (PDF, DOCX, XLSX, PPTX, TXT …) are routed into 01_Documents subfolders matching these keywords (case-insensitive, umlauts normalized)."
+                   TextWrapping="Wrap"
+                   FontSize="12.5"
+                   Foreground="{StaticResource InkSecondaryBrush}" />
+        <CheckBox IsChecked="{Binding EnableSubfolders}"
+                  Content="Enable subfolder sorting"
+                  FontWeight="Medium" />
+        <Border IsVisible="{Binding HasError}"
+                Background="{StaticResource AccentDangerSoftBrush}"
+                BorderBrush="#5C2323"
+                BorderThickness="1"
+                CornerRadius="8"
+                Padding="10,8">
+          <TextBlock Text="{Binding ErrorMessage}"
+                     Foreground="{StaticResource AccentDangerBrush}"
+                     TextWrapping="Wrap" />
+        </Border>
+      </StackPanel>
+
+      <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+        <StackPanel Spacing="10">
+          <ItemsControl ItemsSource="{Binding Rules}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:RuleEntryViewModel">
+                <Border Classes="SubtleBox" Margin="0,0,0,8" Padding="12">
+                  <Grid ColumnDefinitions="185,*,Auto">
+                    <StackPanel Grid.Column="0" Spacing="4" Margin="0,0,10,0">
+                      <TextBlock Text="Subfolder" FontSize="11.5" FontWeight="Medium" Foreground="{StaticResource InkSecondaryBrush}" />
+                      <TextBox Text="{Binding FolderName}" Watermark="e.g. Invoices" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Spacing="4" Margin="0,0,10,0">
+                      <TextBlock Text="Keywords (comma-separated)" FontSize="11.5" FontWeight="Medium" Foreground="{StaticResource InkSecondaryBrush}" />
+                      <TextBox Text="{Binding KeywordsText}" Watermark="e.g. invoice, receipt, bill" />
+                    </StackPanel>
+                    <Button Grid.Column="2"
+                            VerticalAlignment="Bottom"
+                            Content="Remove"
+                            Classes="GhostBtn"
+                            Command="{Binding $parent[Window].DataContext.RemoveRuleCommand}"
+                            CommandParameter="{Binding}" />
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+
+          <Button Content="+ Add Subfolder"
+                  Classes="SecondaryBtn"
+                  HorizontalAlignment="Left"
+                  Command="{Binding AddRuleCommand}" />
+        </StackPanel>
+      </ScrollViewer>
+
+      <Grid Grid.Row="2" ColumnDefinitions="Auto,*,Auto,Auto" Margin="0,16,0,0">
+        <Button Grid.Column="0"
+                Content="Restore Defaults"
+                Classes="GhostBtn"
+                Command="{Binding ResetDefaultsCommand}" />
+        <Button Grid.Column="2"
+                Content="Cancel"
+                Classes="SecondaryBtn"
+                Margin="0,0,10,0"
+                Click="OnCancelClick" />
+        <Button Grid.Column="3"
+                Content="Save"
+                Classes="PrimaryBtn"
+                Click="OnSaveClick" />
+      </Grid>
+    </Grid>
+  </Border>
+</Window>

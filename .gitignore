@@ -1,0 +1,33 @@
+# .NET / Visual Studio / Rider / VS Code
+bin/
+obj/
+[Bb]uild/
+[Dd]ebug/
+[Rr]elease/
+publish/
+TestResults/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.nupkg
+*.snupkg
+.vs/
+.vscode/
+.idea/
+*.DotSettings.user
+
+# OS metadata
+.DS_Store
+Thumbs.db
+desktop.ini
+ehthumbs.db
+
+# App runtime / demo artifacts
+demo_folder/
+demo_ordner/
+sort_log.txt
+sortier_log.txt
+undo_sort*.json
+undo_sortierung*.json
+undo_sortierung*.py

@@ -1,0 +1,321 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="DateiOrdnerAssistent.Desktop.App"
+             RequestedThemeVariant="Dark">
+  <Application.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Dark">
+          <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundChecked">#0B0B0D</SolidColorBrush>
+          <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundCheckedPointerOver">#0B0B0D</SolidColorBrush>
+          <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundCheckedPressed">#0B0B0D</SolidColorBrush>
+          <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundIndeterminate">#0B0B0D</SolidColorBrush>
+          <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundIndeterminatePointerOver">#0B0B0D</SolidColorBrush>
+          <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundIndeterminatePressed">#0B0B0D</SolidColorBrush>
+          <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeUnchecked">#52525B</SolidColorBrush>
+          <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeUncheckedPointerOver">#8E8E93</SolidColorBrush>
+          <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillUnchecked">#131316</SolidColorBrush>
+          <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillUncheckedPointerOver">#18181C</SolidColorBrush>
+        </ResourceDictionary>
+      </ResourceDictionary.ThemeDictionaries>
+
+      <Color x:Key="SystemAccentColor">#F4F4F5</Color>
+      <Color x:Key="SystemAccentColorLight1">#FFFFFF</Color>
+      <Color x:Key="SystemAccentColorLight2">#E4E4E7</Color>
+      <Color x:Key="SystemAccentColorLight3">#A1A1AA</Color>
+      <Color x:Key="SystemAccentColorDark1">#D4D4D8</Color>
+      <Color x:Key="SystemAccentColorDark2">#A1A1AA</Color>
+      <Color x:Key="SystemAccentColorDark3">#52525B</Color>
+
+      <SolidColorBrush x:Key="BgPageBrush" Color="#0B0B0D" />
+      <SolidColorBrush x:Key="BgSurfaceBrush" Color="#131316" />
+      <SolidColorBrush x:Key="BgSubtleBrush" Color="#18181C" />
+      <SolidColorBrush x:Key="BgHoverBrush" Color="#1F1F25" />
+
+      <SolidColorBrush x:Key="InkPrimaryBrush" Color="#F4F4F5" />
+      <SolidColorBrush x:Key="InkSecondaryBrush" Color="#A1A1AA" />
+      <SolidColorBrush x:Key="InkMutedBrush" Color="#94949E" />
+
+      <SolidColorBrush x:Key="BorderSubtleBrush" Color="#242429" />
+      <SolidColorBrush x:Key="BorderStrongBrush" Color="#2E2E35" />
+
+      <SolidColorBrush x:Key="AccentPrimaryBrush" Color="#F4F4F5" />
+      <SolidColorBrush x:Key="AccentPrimaryHoverBrush" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="AccentPrimarySoftBrush" Color="#1C1C21" />
+      <SolidColorBrush x:Key="AccentPrimaryInkBrush" Color="#F4F4F5" />
+
+      <SolidColorBrush x:Key="SafeDotBrush" Color="#34D399" />
+
+      <SolidColorBrush x:Key="AccentReviewBrush" Color="#F0C674" />
+      <SolidColorBrush x:Key="AccentReviewSoftBrush" Color="#241D12" />
+
+      <SolidColorBrush x:Key="AccentUnclearBrush" Color="#A1A1AA" />
+      <SolidColorBrush x:Key="AccentUnclearSoftBrush" Color="#1A1D24" />
+
+      <SolidColorBrush x:Key="AccentDangerBrush" Color="#F87171" />
+      <SolidColorBrush x:Key="AccentDangerSoftBrush" Color="#221111" />
+
+      <FontFamily x:Key="MonoFont">Cascadia Mono, Consolas, JetBrains Mono, Liberation Mono, monospace</FontFamily>
+    </ResourceDictionary>
+  </Application.Resources>
+
+  <Application.Styles>
+    <FluentTheme />
+
+    <Style Selector="Window">
+      <Setter Property="Background" Value="{StaticResource BgPageBrush}" />
+      <Setter Property="Foreground" Value="{StaticResource InkPrimaryBrush}" />
+      <Setter Property="FontSize" Value="13.5" />
+    </Style>
+
+    <Style Selector="CheckBox">
+      <Setter Property="Foreground" Value="{StaticResource InkPrimaryBrush}" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="CheckBox /template/ Border#NormalRectangle">
+      <Setter Property="BorderBrush" Value="#52525B" />
+      <Setter Property="CornerRadius" Value="4" />
+    </Style>
+    <Style Selector="CheckBox:checked /template/ Path#CheckGlyph">
+      <Setter Property="Fill" Value="#0B0B0D" />
+    </Style>
+    <Style Selector="CheckBox:indeterminate /template/ Path#CheckGlyph">
+      <Setter Property="Fill" Value="#0B0B0D" />
+    </Style>
+
+    <Style Selector="TextBox">
+      <Setter Property="Background" Value="{StaticResource BgSurfaceBrush}" />
+      <Setter Property="Foreground" Value="{StaticResource InkPrimaryBrush}" />
+      <Setter Property="BorderBrush" Value="{StaticResource BorderSubtleBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="8" />
+    </Style>
+    <Style Selector="TextBox:pointerover /template/ Border#PART_BorderElement">
+      <Setter Property="BorderBrush" Value="{StaticResource BorderStrongBrush}" />
+    </Style>
+    <Style Selector="TextBox:focus /template/ Border#PART_BorderElement">
+      <Setter Property="BorderBrush" Value="#52525B" />
+      <Setter Property="Background" Value="#16161A" />
+    </Style>
+
+    <Style Selector="ComboBox">
+      <Setter Property="Background" Value="{StaticResource BgSubtleBrush}" />
+      <Setter Property="Foreground" Value="{StaticResource InkPrimaryBrush}" />
+      <Setter Property="BorderBrush" Value="{StaticResource BorderSubtleBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="8" />
+    </Style>
+    <Style Selector="ComboBox.HighlightDest">
+      <Setter Property="BorderBrush" Value="#F0C674" />
+      <Setter Property="Background" Value="#1E1A12" />
+    </Style>
+
+    <Style Selector="FlyoutPresenter">
+      <Setter Property="Background" Value="#18181C" />
+      <Setter Property="BorderBrush" Value="#2E2E35" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="10" />
+      <Setter Property="Padding" Value="12" />
+    </Style>
+
+    <Style Selector="ProgressBar">
+      <Setter Property="Foreground" Value="#F4F4F5" />
+      <Setter Property="Background" Value="#242429" />
+    </Style>
+
+    <Style Selector="Border.PanelCard">
+      <Setter Property="Background" Value="{StaticResource BgSurfaceBrush}" />
+      <Setter Property="BorderBrush" Value="{StaticResource BorderSubtleBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="12" />
+      <Setter Property="Padding" Value="16" />
+    </Style>
+
+    <Style Selector="Border.SubtleBox">
+      <Setter Property="Background" Value="{StaticResource BgSubtleBrush}" />
+      <Setter Property="BorderBrush" Value="{StaticResource BorderSubtleBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="10" />
+      <Setter Property="Padding" Value="14" />
+    </Style>
+
+    <Style Selector="Border.GroupHeader">
+      <Setter Property="Background" Value="#16161B" />
+      <Setter Property="BorderBrush" Value="{StaticResource BorderSubtleBrush}" />
+      <Setter Property="BorderThickness" Value="0,0,0,1" />
+      <Setter Property="Padding" Value="14,9" />
+    </Style>
+
+    <Style Selector="Grid.DropZone">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Grid.DropZone > Border.DropZoneBg">
+      <Setter Property="Background" Value="#131316" />
+      <Setter Property="CornerRadius" Value="14" />
+    </Style>
+    <Style Selector="Grid.DropZone:pointerover > Border.DropZoneBg">
+      <Setter Property="Background" Value="#17171C" />
+    </Style>
+    <Style Selector="Grid.DropZone.DragActive > Border.DropZoneBg">
+      <Setter Property="Background" Value="#1C1C23" />
+    </Style>
+    <Style Selector="Grid.DropZone > Rectangle.DropZoneBorder">
+      <Setter Property="Stroke" Value="#2E2E35" />
+    </Style>
+    <Style Selector="Grid.DropZone:pointerover > Rectangle.DropZoneBorder">
+      <Setter Property="Stroke" Value="#4B4B57" />
+    </Style>
+    <Style Selector="Grid.DropZone.DragActive > Rectangle.DropZoneBorder">
+      <Setter Property="Stroke" Value="#A1A1AA" />
+    </Style>
+
+    <Style Selector="Button.PrimaryBtn">
+      <Setter Property="Background" Value="{StaticResource AccentPrimaryBrush}" />
+      <Setter Property="Foreground" Value="#0B0B0D" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Padding" Value="16,8" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.PrimaryBtn:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource AccentPrimaryHoverBrush}" />
+      <Setter Property="Foreground" Value="#0B0B0D" />
+    </Style>
+    <Style Selector="Button.PrimaryBtn:disabled">
+      <Setter Property="Opacity" Value="0.7" />
+      <Setter Property="Cursor" Value="Arrow" />
+    </Style>
+    <Style Selector="Button.PrimaryBtn:disabled /template/ ContentPresenter">
+      <Setter Property="Background" Value="#1B1B20" />
+      <Setter Property="BorderBrush" Value="#242429" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Foreground" Value="#71717A" />
+    </Style>
+
+    <Style Selector="Button.SecondaryBtn">
+      <Setter Property="Background" Value="{StaticResource BgSurfaceBrush}" />
+      <Setter Property="Foreground" Value="{StaticResource InkPrimaryBrush}" />
+      <Setter Property="BorderBrush" Value="{StaticResource BorderStrongBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Padding" Value="13,8" />
+      <Setter Property="FontWeight" Value="Medium" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.SecondaryBtn:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource BgHoverBrush}" />
+      <Setter Property="BorderBrush" Value="#464652" />
+      <Setter Property="Foreground" Value="#F4F4F5" />
+    </Style>
+
+    <Style Selector="Button.WarningBtn">
+      <Setter Property="Background" Value="{StaticResource AccentReviewSoftBrush}" />
+      <Setter Property="Foreground" Value="{StaticResource AccentReviewBrush}" />
+      <Setter Property="BorderBrush" Value="#5C4823" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Padding" Value="13,7" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.WarningBtn:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="#302717" />
+      <Setter Property="Foreground" Value="#F0C674" />
+    </Style>
+
+    <Style Selector="Button.GhostBtn">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="{StaticResource InkSecondaryBrush}" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="CornerRadius" Value="7" />
+      <Setter Property="Padding" Value="9,6" />
+      <Setter Property="FontWeight" Value="Medium" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.GhostBtn:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource BgHoverBrush}" />
+      <Setter Property="Foreground" Value="#F4F4F5" />
+    </Style>
+
+    <Style Selector="Button.ChipBtn">
+      <Setter Property="Background" Value="{StaticResource BgSurfaceBrush}" />
+      <Setter Property="Foreground" Value="{StaticResource InkSecondaryBrush}" />
+      <Setter Property="BorderBrush" Value="{StaticResource BorderSubtleBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="999" />
+      <Setter Property="Padding" Value="11,5" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="FontWeight" Value="Medium" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.ChipBtn:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource BgHoverBrush}" />
+      <Setter Property="Foreground" Value="#F4F4F5" />
+      <Setter Property="BorderBrush" Value="{StaticResource BorderStrongBrush}" />
+    </Style>
+    <Style Selector="Button.ChipBtn.ActiveFilter">
+      <Setter Property="Background" Value="#F4F4F5" />
+      <Setter Property="Foreground" Value="#0B0B0D" />
+      <Setter Property="BorderBrush" Value="#F4F4F5" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="Button.ChipBtn.ActiveFilter:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="#FFFFFF" />
+      <Setter Property="Foreground" Value="#0B0B0D" />
+    </Style>
+    <Style Selector="Button.ChipBtn.ActivePill">
+      <Setter Property="Background" Value="#24242B" />
+      <Setter Property="Foreground" Value="#F4F4F5" />
+      <Setter Property="BorderBrush" Value="#71717A" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+
+    <Style Selector="Button.SegmentBtn">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="{StaticResource InkSecondaryBrush}" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="Padding" Value="10,5" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="FontWeight" Value="Medium" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.SegmentBtn:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource BgHoverBrush}" />
+      <Setter Property="Foreground" Value="#F4F4F5" />
+    </Style>
+    <Style Selector="Button.SegmentBtn.ActiveFilter">
+      <Setter Property="Background" Value="#24242B" />
+      <Setter Property="Foreground" Value="#F4F4F5" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+
+    <Style Selector="Button.FooterLinkBtn">
+      <Setter Property="Background" Value="#18181C" />
+      <Setter Property="Foreground" Value="#F4F4F5" />
+      <Setter Property="BorderBrush" Value="#2E2E35" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="Padding" Value="8,3" />
+      <Setter Property="FontSize" Value="12.5" />
+      <Setter Property="FontWeight" Value="Medium" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.FooterLinkBtn:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="#222229" />
+      <Setter Property="BorderBrush" Value="#52525B" />
+    </Style>
+
+    <Style Selector="Border.StatusBanner">
+      <Setter Property="Background" Value="#131316" />
+      <Setter Property="BorderBrush" Value="#242429" />
+      <Setter Property="BorderThickness" Value="0,0,0,1" />
+      <Setter Property="Padding" Value="24,9" />
+    </Style>
+    <Style Selector="Border.StatusBanner.ErrorStatus">
+      <Setter Property="Background" Value="{StaticResource AccentDangerSoftBrush}" />
+      <Setter Property="BorderBrush" Value="#5C2323" />
+    </Style>
+  </Application.Styles>
+</Application>

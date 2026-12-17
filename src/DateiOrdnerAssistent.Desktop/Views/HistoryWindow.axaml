@@ -1,0 +1,126 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:DateiOrdnerAssistent.Desktop.ViewModels"
+        x:Class="DateiOrdnerAssistent.Desktop.Views.HistoryWindow"
+        x:DataType="vm:HistoryViewModel"
+        Title="Undo history"
+        Width="720"
+        Height="540"
+        MinWidth="560"
+        MinHeight="420"
+        WindowStartupLocation="CenterOwner">
+  <Border Background="{StaticResource BgPageBrush}" Padding="22">
+    <Grid RowDefinitions="Auto,*,Auto,Auto">
+      <StackPanel Grid.Row="0" Spacing="4" Margin="0,0,0,14">
+        <TextBlock Text="Undo history"
+                   FontSize="17"
+                   FontWeight="SemiBold"
+                   LetterSpacing="-0.3"
+                   Foreground="{StaticResource InkPrimaryBrush}" />
+        <TextBlock Text="{Binding TargetDir}"
+                   FontFamily="{StaticResource MonoFont}"
+                   FontSize="12"
+                   Foreground="{StaticResource InkSecondaryBrush}"
+                   TextWrapping="Wrap" />
+        <Border IsVisible="{Binding HasError}"
+                Background="{StaticResource AccentDangerSoftBrush}"
+                BorderBrush="#5C2323"
+                BorderThickness="1"
+                CornerRadius="8"
+                Padding="10,8"
+                Margin="0,6,0,0">
+          <TextBlock Text="{Binding ErrorMessage}"
+                     Foreground="{StaticResource AccentDangerBrush}"
+                     TextWrapping="Wrap" />
+        </Border>
+      </StackPanel>
+
+      <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+        <StackPanel Spacing="10">
+          <Border IsVisible="{Binding HasNoRuns}" Classes="SubtleBox" Padding="24">
+            <StackPanel Spacing="4" HorizontalAlignment="Center">
+              <TextBlock Text="No sort runs yet"
+                         FontWeight="SemiBold"
+                         Foreground="{StaticResource InkPrimaryBrush}"
+                         HorizontalAlignment="Center" />
+              <TextBlock Text="No undo manifest (undo_sort*.json or *.py) found in this folder."
+                         FontSize="12"
+                         Foreground="{StaticResource InkSecondaryBrush}"
+                         HorizontalAlignment="Center" />
+            </StackPanel>
+          </Border>
+
+          <ItemsControl ItemsSource="{Binding Runs}" IsVisible="{Binding HasRuns}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:UndoRunItemViewModel">
+                <Border Classes="SubtleBox" Margin="0,0,0,8" Padding="14">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <StackPanel Grid.Column="0" Spacing="4" Margin="0,0,14,0">
+                      <StackPanel Orientation="Horizontal" Spacing="8">
+                        <TextBlock Text="{Binding UndoScriptName}"
+                                   FontFamily="{StaticResource MonoFont}"
+                                   FontWeight="Medium"
+                                   Foreground="{StaticResource InkPrimaryBrush}" />
+                        <Border Background="{Binding StatusBg}"
+                                BorderBrush="{StaticResource BorderSubtleBrush}"
+                                BorderThickness="1"
+                                CornerRadius="999"
+                                Padding="8,2">
+                          <TextBlock Text="{Binding StatusText}"
+                                     Foreground="{Binding StatusFg}"
+                                     FontSize="11"
+                                     FontWeight="Medium" />
+                        </Border>
+                      </StackPanel>
+                      <TextBlock FontSize="12" Foreground="{StaticResource InkSecondaryBrush}">
+                        <Run Text="{Binding Timestamp}" />
+                        <Run Text=" · Created: " />
+                        <Run Text="{Binding CreatedDirsText}" />
+                      </TextBlock>
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                      <Button Content="Preview"
+                              Classes="SecondaryBtn"
+                              Command="{Binding $parent[Window].DataContext.DryRunCommand}"
+                              CommandParameter="{Binding}" />
+                      <Button Content="Undo"
+                              Classes="WarningBtn"
+                              IsEnabled="{Binding CanUndo}"
+                              Command="{Binding $parent[Window].DataContext.ExecuteUndoCommand}"
+                              CommandParameter="{Binding}" />
+                    </StackPanel>
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </ScrollViewer>
+
+      <Border Grid.Row="2"
+              IsVisible="{Binding HasPreview}"
+              Background="{StaticResource BgSurfaceBrush}"
+              BorderBrush="{StaticResource BorderSubtleBrush}"
+              BorderThickness="1"
+              CornerRadius="8"
+              Padding="12"
+              Margin="0,12,0,0"
+              MaxHeight="150">
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+          <TextBlock Text="{Binding PreviewText}"
+                     FontFamily="{StaticResource MonoFont}"
+                     FontSize="12"
+                     Foreground="#D4D4D8"
+                     TextWrapping="Wrap" />
+        </ScrollViewer>
+      </Border>
+
+      <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0">
+        <Button Content="Close"
+                Classes="SecondaryBtn"
+                Click="OnCloseClick" />
+      </StackPanel>
+    </Grid>
+  </Border>
+</Window>
