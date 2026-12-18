@@ -7,6 +7,7 @@ using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DateiOrdnerAssistent.Core.Models;
+using DateiOrdnerAssistent.Core.Rules;
 
 namespace DateiOrdnerAssistent.Desktop.ViewModels;
 
@@ -252,8 +253,14 @@ public sealed class PlanItemViewModel : ObservableObject
     public string ConflictDetailText => HasConflict ? $"Auto-renamed → {TargetFilename}" : string.Empty;
     public string TargetPreviewText => $"→ {TargetRelPath}";
 
-    public string CurrentCategoryBucket =>
-        SelectedDestination.Split('/')[0];
+    public string CurrentCategoryBucket
+    {
+        get
+        {
+            string top = SelectedDestination.Split('/')[0];
+            return OrganizerRules.CategoryIdByFolder.GetValueOrDefault(top, top);
+        }
+    }
 
     public void UpdateTargetPreview(string targetRelPath, bool hasConflict)
     {
@@ -426,11 +433,13 @@ public sealed class ProtectedItemViewModel
             _ => item.Kind,
         };
         MarkersText = item.Markers.Count > 0 ? string.Join(", ", item.Markers) : "—";
+        HasMarkers = item.Markers.Count > 0;
         Reason = item.Reason;
     }
 
     public string Name { get; }
     public string KindLabel { get; }
     public string MarkersText { get; }
+    public bool HasMarkers { get; }
     public string Reason { get; }
 }

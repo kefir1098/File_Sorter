@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Linq;
+using System.Text.Json;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -20,6 +21,7 @@ public sealed class MainViewModel : ObservableObject
         : StringComparison.Ordinal;
 
     private readonly string _configPath;
+    private readonly string _recentPath;
     private readonly string _demoDir;
     private OrganizerConfig _config;
     private AnalysisResult? _lastAnalysis;
@@ -69,13 +71,16 @@ public sealed class MainViewModel : ObservableObject
     public MainViewModel()
     {
         _configPath = OrganizerRules.GetDefaultConfigPath();
+        _recentPath = Path.Combine(Path.GetDirectoryName(_configPath)!, "recent.json");
         _demoDir = Path.GetFullPath(DemoFolderFactory.GetDefaultDemoDir())
             .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
         _config = OrganizerRules.LoadConfig(_configPath);
         _enableSubfolders = _config.EnableSubfolders;
 
         QuickDirectories = new ObservableCollection<QuickDirectoryViewModel>();
+        RecentDirectories = new ObservableCollection<QuickDirectoryViewModel>();
         RefreshQuickDirectories();
+        LoadRecentDirectories();
 
         PlanItems = new ObservableCollection<PlanItemViewModel>();
         FilteredPlanItems = new ObservableCollection<PlanItemViewModel>();
@@ -100,6 +105,8 @@ public sealed class MainViewModel : ObservableObject
     }
 
     public ObservableCollection<QuickDirectoryViewModel> QuickDirectories { get; }
+    public ObservableCollection<QuickDirectoryViewModel> RecentDirectories { get; }
+    public bool HasRecentDirectories => RecentDirectories.Count > 0;
     public ObservableCollection<PlanItemViewModel> PlanItems { get; }
     public ObservableCollection<PlanItemViewModel> FilteredPlanItems { get; }
     public ObservableCollection<FolderGroupViewModel> GroupedPlanItems { get; }
@@ -241,6 +248,7 @@ public sealed class MainViewModel : ObservableObject
                 OnPropertyChanged(nameof(IsFilterProtected));
                 OnPropertyChanged(nameof(IsPlanViewVisible));
                 OnPropertyChanged(nameof(IsProtectedViewVisible));
+                OnPropertyChanged(nameof(ActiveSectionHeading));
             }
         }
     }
@@ -251,6 +259,14 @@ public sealed class MainViewModel : ObservableObject
     public bool IsFilterProtected => ActiveFilterMode == "protected";
     public bool IsPlanViewVisible => !IsFilterProtected;
     public bool IsProtectedViewVisible => IsFilterProtected;
+
+    public string ActiveSectionHeading => ActiveFilterMode switch
+    {
+        "conflicts" => "Filename conflicts",
+        "review" => "Needs review",
+        "protected" => "Protected items",
+        _ => "Files to organize",
+    };
 
     public bool IsGroupedView
     {
@@ -279,10 +295,32 @@ public sealed class MainViewModel : ObservableObject
     }
 
     public int StatSortCount { get => _statSortCount; private set => SetProperty(ref _statSortCount, value); }
-    public int StatReviewCount { get => _statReviewCount; private set => SetProperty(ref _statReviewCount, value); }
+    public int StatReviewCount
+    {
+        get => _statReviewCount;
+        private set
+        {
+            if (SetProperty(ref _statReviewCount, value))
+            {
+                OnPropertyChanged(nameof(HasReviewItems));
+            }
+        }
+    }
     public string StatReviewSub { get => _statReviewSub; private set => SetProperty(ref _statReviewSub, value); }
-    public int StatConflictsCount { get => _statConflictsCount; private set => SetProperty(ref _statConflictsCount, value); }
+    public int StatConflictsCount
+    {
+        get => _statConflictsCount;
+        private set
+        {
+            if (SetProperty(ref _statConflictsCount, value))
+            {
+                OnPropertyChanged(nameof(HasConflicts));
+            }
+        }
+    }
     public int StatProtectedCount { get => _statProtectedCount; private set => SetProperty(ref _statProtectedCount, value); }
+    public bool HasReviewItems => StatReviewCount > 0;
+    public bool HasConflicts => StatConflictsCount > 0;
 
     public int TotalPlanCount
     {
@@ -339,6 +377,8 @@ public sealed class MainViewModel : ObservableObject
     public string ProtectedFilterText => $"Protected ({ProtectedCount})";
 
     public bool HasProtectedItems => FilteredProtectedItems.Count > 0;
+    public bool HasAnyProtectedMarkers => FilteredProtectedItems.Any(p => p.HasMarkers);
+    public bool NoProtectedMarkers => !HasAnyProtectedMarkers;
 
     public int SelectedCount
     {
@@ -465,6 +505,121 @@ public sealed class MainViewModel : ObservableObject
             qd.IsActive = !string.IsNullOrEmpty(normalizedActive)
                 && string.Equals(normalizedActive, normalizedPill, PathCmp);
         }
+
+        foreach (QuickDirectoryViewModel rd in RecentDirectories)
+        {
+            string normalizedPill = Path.GetFullPath(rd.Path)
+                .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            rd.IsActive = !string.IsNullOrEmpty(normalizedActive)
+                && string.Equals(normalizedActive, normalizedPill, PathCmp);
+        }
+    }
+
+    private void LoadRecentDirectories()
+    {
+        RecentDirectories.Clear();
+        if (!File.Exists(_recentPath))
+        {
+            OnPropertyChanged(nameof(HasRecentDirectories));
+            return;
+        }
+
+        try
+        {
+            string json = File.ReadAllText(_recentPath);
+            List<string>? paths = JsonSerializer.Deserialize<List<string>>(json);
+            if (paths is null)
+            {
+                OnPropertyChanged(nameof(HasRecentDirectories));
+                return;
+            }
+
+            var quickSet = new HashSet<string>(
+                QuickDirectories.Select(q => Path.GetFullPath(q.Path).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)),
+                StringComparer.FromComparison(PathCmp));
+
+            foreach (string p in paths)
+            {
+                if (string.IsNullOrWhiteSpace(p) || !Directory.Exists(p))
+                {
+                    continue;
+                }
+                string norm = Path.GetFullPath(p).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+                if (string.Equals(norm, _demoDir, PathCmp) || quickSet.Contains(norm))
+                {
+                    continue;
+                }
+                if (RecentDirectories.Any(r => string.Equals(r.Path, norm, PathCmp)))
+                {
+                    continue;
+                }
+                string label = Path.GetFileName(norm);
+                if (string.IsNullOrEmpty(label))
+                {
+                    label = norm;
+                }
+                RecentDirectories.Add(new QuickDirectoryViewModel(label, norm));
+                if (RecentDirectories.Count >= 4)
+                {
+                    break;
+                }
+            }
+        }
+        catch
+        {
+        }
+        OnPropertyChanged(nameof(HasRecentDirectories));
+    }
+
+    private void RecordRecentDirectory(string dir)
+    {
+        if (string.IsNullOrWhiteSpace(dir) || !Directory.Exists(dir))
+        {
+            return;
+        }
+
+        string norm = Path.GetFullPath(dir).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        if (string.Equals(norm, _demoDir, PathCmp))
+        {
+            return;
+        }
+
+        var quickSet = new HashSet<string>(
+            QuickDirectories.Select(q => Path.GetFullPath(q.Path).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)),
+            StringComparer.FromComparison(PathCmp));
+        if (quickSet.Contains(norm))
+        {
+            return;
+        }
+
+        var updated = new List<string> { norm };
+        foreach (QuickDirectoryViewModel existing in RecentDirectories)
+        {
+            if (!string.Equals(existing.Path, norm, PathCmp) && Directory.Exists(existing.Path))
+            {
+                updated.Add(existing.Path);
+            }
+            if (updated.Count >= 4)
+            {
+                break;
+            }
+        }
+
+        try
+        {
+            string? parent = Path.GetDirectoryName(_recentPath);
+            if (!string.IsNullOrEmpty(parent))
+            {
+                Directory.CreateDirectory(parent);
+            }
+            File.WriteAllText(_recentPath, JsonSerializer.Serialize(updated));
+        }
+        catch
+        {
+        }
+
+        LoadRecentDirectories();
+        UpdateQuickDirectoryActiveStates(_lastAnalysis?.TargetDir);
     }
 
     public async Task AnalyzeCurrentTargetAsync()
@@ -502,8 +657,9 @@ public sealed class MainViewModel : ObservableObject
         {
             OrganizerConfig cfg = _config;
             bool enableSub = _enableSubfolders;
+            bool enableCourse = cfg.EnableCourseFolders;
             AnalysisResult analysis = await Task.Run(() =>
-                OrganizerEngine.AnalyzeDirectory(path, cfg.SubfolderRules, enableSub));
+                OrganizerEngine.AnalyzeDirectory(path, cfg.SubfolderRules, enableSub, enableCourse));
 
             ApplyAnalysisResult(analysis);
             HasResult = false;
@@ -539,10 +695,11 @@ public sealed class MainViewModel : ObservableObject
         {
             OrganizerConfig cfg = _config;
             bool enableSub = _enableSubfolders;
+            bool enableCourse = cfg.EnableCourseFolders;
             (string createdDir, AnalysisResult analysis) = await Task.Run(() =>
             {
                 string demoPath = DemoFolderFactory.CreateDemoFolder(_demoDir, reset: true);
-                AnalysisResult res = OrganizerEngine.AnalyzeDirectory(demoPath, cfg.SubfolderRules, enableSub);
+                AnalysisResult res = OrganizerEngine.AnalyzeDirectory(demoPath, cfg.SubfolderRules, enableSub, enableCourse);
                 return (demoPath, res);
             });
 
@@ -697,6 +854,8 @@ public sealed class MainViewModel : ObservableObject
 
         OnPropertyChanged(nameof(HasFilteredPlanItems));
         OnPropertyChanged(nameof(HasProtectedItems));
+        OnPropertyChanged(nameof(HasAnyProtectedMarkers));
+        OnPropertyChanged(nameof(NoProtectedMarkers));
         OnPropertyChanged(nameof(IsPlanEmpty));
         OnPropertyChanged(nameof(IsProtectedEmpty));
         OnPropertyChanged(nameof(MasterSelectionState));
@@ -930,14 +1089,19 @@ public sealed class MainViewModel : ObservableObject
             string targetDir = _lastAnalysis.TargetDir;
             OrganizerConfig cfg = _config;
             bool enableSub = _enableSubfolders;
+            bool enableCourse = cfg.EnableCourseFolders;
 
             (ExecutionResult result, AnalysisResult refreshed) = await Task.Run(() =>
             {
                 ExecutionResult execRes = OrganizerEngine.ExecutePlan(targetDir, items);
-                AnalysisResult rescan = OrganizerEngine.AnalyzeDirectory(targetDir, cfg.SubfolderRules, enableSub);
+                AnalysisResult rescan = OrganizerEngine.AnalyzeDirectory(targetDir, cfg.SubfolderRules, enableSub, enableCourse);
                 return (execRes, rescan);
             });
 
+            if (result.MovedCount > 0)
+            {
+                RecordRecentDirectory(targetDir);
+            }
             ApplyAnalysisResult(refreshed);
             ApplyExecutionResult(result);
             SetStatus($"Sorting complete: {result.MovedCount} file(s) moved safely.");
@@ -997,11 +1161,12 @@ public sealed class MainViewModel : ObservableObject
             string scriptName = ResultUndoScriptName;
             OrganizerConfig cfg = _config;
             bool enableSub = _enableSubfolders;
+            bool enableCourse = cfg.EnableCourseFolders;
 
             (UndoResult undoRes, AnalysisResult rescan) = await Task.Run(() =>
             {
                 UndoResult u = OrganizerEngine.RunUndo(targetDir, scriptName, dryRun: false);
-                AnalysisResult a = OrganizerEngine.AnalyzeDirectory(targetDir, cfg.SubfolderRules, enableSub);
+                AnalysisResult a = OrganizerEngine.AnalyzeDirectory(targetDir, cfg.SubfolderRules, enableSub, enableCourse);
                 return (u, a);
             });
 

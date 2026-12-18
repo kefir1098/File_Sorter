@@ -2,6 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="DateiOrdnerAssistent.Desktop.Views.ConfirmSortWindow"
         Title="Confirm sorting"
+        Icon="avares://DateiOrdnerAssistent.Desktop/Assets/AppIcon.ico"
         Width="520"
         SizeToContent="Height"
         WindowStartupLocation="CenterOwner"

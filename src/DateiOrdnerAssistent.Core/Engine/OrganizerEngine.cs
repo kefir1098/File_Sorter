@@ -215,34 +215,82 @@ public static partial class OrganizerEngine
         }
     }
 
-    public static List<DestinationOption> BuildAvailableDestinations(IDictionary<string, List<string>> rules)
+    public static List<DestinationOption> BuildAvailableDestinations(
+        IDictionary<string, List<string>> rules,
+        string? targetDir = null,
+        IEnumerable<string>? extraDestRelDirs = null)
     {
         var destinations = new List<DestinationOption>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
         foreach (CategoryDefinition cat in OrganizerRules.Categories)
         {
-            destinations.Add(new DestinationOption(
-                DestRelDir: cat.Folder,
-                Label: $"{cat.Folder} ({cat.Label})",
-                Category: cat.Id));
+            string resolvedTop = string.IsNullOrWhiteSpace(targetDir)
+                ? cat.Folder
+                : OrganizerRules.ResolveCategoryFolderForDirectory(targetDir, cat.Id);
+            if (seen.Add(resolvedTop))
+            {
+                destinations.Add(new DestinationOption(
+                    DestRelDir: resolvedTop,
+                    Label: $"{resolvedTop} ({cat.Label})",
+                    Category: cat.Id));
+            }
 
             if (cat.Id == "01_Documents")
             {
                 foreach (string subfolder in rules.Keys)
                 {
-                    destinations.Add(new DestinationOption(
-                        DestRelDir: $"01_Documents/{subfolder}",
-                        Label: $"01_Documents/{subfolder}",
-                        Category: "01_Documents"));
+                    string resolvedSub = string.IsNullOrWhiteSpace(targetDir)
+                        ? $"01_Documents/{subfolder}"
+                        : OrganizerRules.ResolveDestRelDirForDirectory(targetDir, $"01_Documents/{subfolder}");
+                    if (seen.Add(resolvedSub))
+                    {
+                        destinations.Add(new DestinationOption(
+                            DestRelDir: resolvedSub,
+                            Label: resolvedSub,
+                            Category: "01_Documents"));
+                    }
+                }
+
+                if (extraDestRelDirs is not null)
+                {
+                    foreach (string extra in extraDestRelDirs.OrderBy(d => d, StringComparer.OrdinalIgnoreCase))
+                    {
+                        if (extra.StartsWith($"{resolvedTop}/", StringComparison.Ordinal) && seen.Add(extra))
+                        {
+                            destinations.Add(new DestinationOption(
+                                DestRelDir: extra,
+                                Label: extra,
+                                Category: "01_Documents"));
+                        }
+                    }
                 }
             }
         }
+
+        if (extraDestRelDirs is not null)
+        {
+            foreach (string extra in extraDestRelDirs.OrderBy(d => d, StringComparer.OrdinalIgnoreCase))
+            {
+                if (seen.Add(extra))
+                {
+                    string top = extra.Split('/')[0];
+                    string catId = OrganizerRules.CategoryIdByFolder.GetValueOrDefault(top, top);
+                    destinations.Add(new DestinationOption(
+                        DestRelDir: extra,
+                        Label: extra,
+                        Category: catId));
+                }
+            }
+        }
+
         return destinations;
     }
 
     public static AnalysisResult AnalyzeDirectory(
         string targetDir,
         IDictionary<string, List<string>>? subfolderRules = null,
-        bool enableSubfolders = true)
+        bool enableSubfolders = true,
+        bool enableCourseFolders = true)
     {
         string resolvedDir = ResolveExistingDirectory(targetDir);
         Dictionary<string, List<string>> rules = OrganizerRules.NormalizeSubfolderRules(subfolderRules);
@@ -417,6 +465,8 @@ public static partial class OrganizerEngine
             }
         }
 
+        string resolvedReviewDir = OrganizerRules.ResolveCategoryFolderForDirectory(resolvedDir, "_Needs_Review");
+
         // Step 3: Classification & deterministic conflict resolution
         var preliminary = new List<PreliminaryEntry>(looseCandidates.Count);
         foreach (LooseCandidate item in looseCandidates)
@@ -430,7 +480,7 @@ public static partial class OrganizerEngine
                     MtimeUnixSeconds: item.MtimeUnixSeconds,
                     Category: "_Needs_Review",
                     CategoryLabel: OrganizerRules.CategoryById["_Needs_Review"].Label,
-                    DestRelDir: "_Needs_Review",
+                    DestRelDir: resolvedReviewDir,
                     StatusType: "temp",
                     IsUnclear: false,
                     DuplicateOf: null,
@@ -444,7 +494,7 @@ public static partial class OrganizerEngine
                     MtimeUnixSeconds: item.MtimeUnixSeconds,
                     Category: "_Needs_Review",
                     CategoryLabel: OrganizerRules.CategoryById["_Needs_Review"].Label,
-                    DestRelDir: "_Needs_Review",
+                    DestRelDir: resolvedReviewDir,
                     StatusType: "duplicate",
                     IsUnclear: false,
                     DuplicateOf: origName,
@@ -455,7 +505,9 @@ public static partial class OrganizerEngine
                 ClassificationResult classified = OrganizerRules.ClassifyFile(
                     fname,
                     subfolderRules: rules,
-                    enableSubfolders: enableSubfolders);
+                    enableSubfolders: enableSubfolders,
+                    enableCourseFolders: enableCourseFolders);
+                string resolvedDest = OrganizerRules.ResolveDestRelDirForDirectory(resolvedDir, classified.DestRelDir);
 
                 preliminary.Add(new PreliminaryEntry(
                     Filename: fname,
@@ -463,7 +515,7 @@ public static partial class OrganizerEngine
                     MtimeUnixSeconds: item.MtimeUnixSeconds,
                     Category: classified.Category,
                     CategoryLabel: classified.CategoryLabel,
-                    DestRelDir: classified.DestRelDir,
+                    DestRelDir: resolvedDest,
                     StatusType: classified.IsUnclear ? "unclear" : "normal",
                     IsUnclear: classified.IsUnclear,
                     DuplicateOf: null,
@@ -560,7 +612,7 @@ public static partial class OrganizerEngine
             }
         }
 
-        List<DestinationOption> availableDestinations = BuildAvailableDestinations(rules);
+        List<DestinationOption> availableDestinations = BuildAvailableDestinations(rules, resolvedDir, uniqueDestDirs);
         var existingDirs = new List<string>();
         var existingNamesByDir = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
 
@@ -632,10 +684,15 @@ public static partial class OrganizerEngine
         {
             return parts[0];
         }
-        if (parts.Length == 2 && parts[0] == "01_Documents")
+        if (parts.Length == 2 && (parts[0] == "01_Documents" || parts[0] == "01_Dokumente"))
         {
             string sub = OrganizerRules.SanitizeSubfolderName(parts[1]);
-            return $"01_Documents/{sub}";
+            return $"{parts[0]}/{sub}";
+        }
+        if (parts.Length == 3 && (parts[0] == "01_Documents" || parts[0] == "01_Dokumente") && string.Equals(parts[1], "Courses", StringComparison.Ordinal))
+        {
+            string courseSub = OrganizerRules.SanitizeSubfolderName(parts[2]);
+            return $"{parts[0]}/Courses/{courseSub}";
         }
 
         throw new ArgumentException($"Invalid folder depth in destination path: '{destRelDir}'");
@@ -845,12 +902,13 @@ public static partial class OrganizerEngine
             try
             {
                 File.Move(srcPath, destPath, overwrite: false);
+                string topFolder = destRelDir.Split('/')[0];
                 moves.Add(new MoveRecord
                 {
                     OldRel = filename,
                     NewRel = finalRelPath,
                     DestRelDir = destRelDir,
-                    Category = destRelDir.Split('/')[0],
+                    Category = OrganizerRules.CategoryIdByFolder.GetValueOrDefault(topFolder, topFolder),
                     Size = size,
                     Conflict = hadConflict,
                 });

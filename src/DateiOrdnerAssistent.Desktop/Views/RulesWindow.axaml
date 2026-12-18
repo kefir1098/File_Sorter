@@ -4,26 +4,51 @@
         x:Class="DateiOrdnerAssistent.Desktop.Views.RulesWindow"
         x:DataType="vm:RulesViewModel"
         Title="Document subfolder rules"
-        Width="680"
-        Height="540"
-        MinWidth="540"
-        MinHeight="420"
+        Icon="avares://DateiOrdnerAssistent.Desktop/Assets/AppIcon.ico"
+        Width="780"
+        Height="680"
+        CanResize="False"
         WindowStartupLocation="CenterOwner">
   <Border Background="{StaticResource BgPageBrush}" Padding="22">
-    <Grid RowDefinitions="Auto,*,Auto">
+    <Grid RowDefinitions="Auto,*,Auto,Auto">
+      <!-- Header -->
       <StackPanel Grid.Row="0" Spacing="8" Margin="0,0,0,14">
-        <TextBlock Text="Document subfolder rules"
-                   FontSize="17"
-                   FontWeight="SemiBold"
-                   LetterSpacing="-0.3"
-                   Foreground="{StaticResource InkPrimaryBrush}" />
-        <TextBlock Text="Documents (PDF, DOCX, XLSX, PPTX, TXT …) are routed into 01_Documents subfolders matching these keywords (case-insensitive, umlauts normalized)."
+        <Grid ColumnDefinitions="*,Auto,Auto">
+          <TextBlock Grid.Column="0"
+                     Text="Document subfolder rules"
+                     FontSize="17"
+                     FontWeight="SemiBold"
+                     LetterSpacing="-0.3"
+                     Foreground="{StaticResource InkPrimaryBrush}"
+                     VerticalAlignment="Center" />
+          <Button Grid.Column="1"
+                  Content="Student preset"
+                  Classes="GhostBtn"
+                  Padding="10,4"
+                  FontSize="12"
+                  Margin="0,0,6,0"
+                  Command="{Binding ApplyStudentPresetCommand}" />
+          <Button Grid.Column="2"
+                  Content="Minimal preset"
+                  Classes="GhostBtn"
+                  Padding="10,4"
+                  FontSize="12"
+                  Command="{Binding ApplyMinimalPresetCommand}" />
+        </Grid>
+        <TextBlock Text="Documents (PDF, DOCX, TeX, APKG, XOPP, EPUB …) are routed into 01_Documents subfolders matching these keywords (case-insensitive, umlauts normalized). First matching rule wins."
                    TextWrapping="Wrap"
                    FontSize="12.5"
                    Foreground="{StaticResource InkSecondaryBrush}" />
-        <CheckBox IsChecked="{Binding EnableSubfolders}"
-                  Content="Enable subfolder sorting"
-                  FontWeight="Medium" />
+        <StackPanel Spacing="6">
+          <CheckBox IsChecked="{Binding EnableSubfolders}"
+                    Content="Enable subfolder sorting"
+                    FontWeight="Medium" />
+          <CheckBox IsChecked="{Binding EnableCourseFolders}"
+                    IsEnabled="{Binding EnableSubfolders}"
+                    Content="Auto-group by course code (e.g. CS101_Lecture.pdf → 01_Documents/Courses/CS101)"
+                    Margin="22,0,0,0"
+                    FontSize="12.5" />
+        </StackPanel>
         <Border IsVisible="{Binding HasError}"
                 Background="{StaticResource AccentDangerSoftBrush}"
                 BorderBrush="#5C2323"
@@ -36,27 +61,107 @@
         </Border>
       </StackPanel>
 
+      <!-- Rule Cards -->
       <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
         <StackPanel Spacing="10">
           <ItemsControl ItemsSource="{Binding Rules}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:RuleEntryViewModel">
-                <Border Classes="SubtleBox" Margin="0,0,0,8" Padding="12">
-                  <Grid ColumnDefinitions="185,*,Auto">
-                    <StackPanel Grid.Column="0" Spacing="4" Margin="0,0,10,0">
+                <Border Classes="SubtleBox" Margin="0,0,0,8" Padding="14">
+                  <Grid ColumnDefinitions="Auto,175,*,Auto">
+                    <!-- Priority Reorder Controls -->
+                    <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Top" Margin="0,18,10,0">
+                      <Button Content="↑"
+                              Classes="GhostBtn"
+                              Padding="6,2"
+                              FontSize="12"
+                              ToolTip.Tip="Move rule up (higher priority)"
+                              IsEnabled="{Binding CanMoveUp}"
+                              Command="{Binding $parent[Window].DataContext.MoveRuleUpCommand}"
+                              CommandParameter="{Binding}" />
+                      <Button Content="↓"
+                              Classes="GhostBtn"
+                              Padding="6,2"
+                              FontSize="12"
+                              ToolTip.Tip="Move rule down (lower priority)"
+                              IsEnabled="{Binding CanMoveDown}"
+                              Command="{Binding $parent[Window].DataContext.MoveRuleDownCommand}"
+                              CommandParameter="{Binding}" />
+                    </StackPanel>
+
+                    <!-- Subfolder Name -->
+                    <StackPanel Grid.Column="1" Spacing="5" VerticalAlignment="Top" Margin="0,0,14,0">
                       <TextBlock Text="Subfolder" FontSize="11.5" FontWeight="Medium" Foreground="{StaticResource InkSecondaryBrush}" />
                       <TextBox Text="{Binding FolderName}" Watermark="e.g. Invoices" />
                     </StackPanel>
-                    <StackPanel Grid.Column="1" Spacing="4" Margin="0,0,10,0">
-                      <TextBlock Text="Keywords (comma-separated)" FontSize="11.5" FontWeight="Medium" Foreground="{StaticResource InkSecondaryBrush}" />
-                      <TextBox Text="{Binding KeywordsText}" Watermark="e.g. invoice, receipt, bill" />
+
+                    <!-- Keyword Tag Chips + Inline Input -->
+                    <StackPanel Grid.Column="2" Spacing="6" Margin="0,0,12,0">
+                      <TextBlock Text="Keywords (press Enter or comma to add)" FontSize="11.5" FontWeight="Medium" Foreground="{StaticResource InkSecondaryBrush}" />
+                      <ItemsControl ItemsSource="{Binding Keywords}">
+                        <ItemsControl.ItemsPanel>
+                          <ItemsPanelTemplate>
+                            <WrapPanel Orientation="Horizontal" />
+                          </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate>
+                            <Border Classes="TagChip" Margin="0,0,6,6">
+                              <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding}"
+                                           FontFamily="{StaticResource MonoFont}"
+                                           FontSize="11.5"
+                                           Foreground="{StaticResource InkPrimaryBrush}"
+                                           VerticalAlignment="Center" />
+                                <Button Content="×"
+                                        Classes="GhostBtn"
+                                        Padding="3,0"
+                                        FontSize="12.5"
+                                        ToolTip.Tip="Remove keyword"
+                                        Command="{Binding $parent[ItemsControl].DataContext.RemoveKeywordCommand}"
+                                        CommandParameter="{Binding}" />
+                              </StackPanel>
+                            </Border>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+
+                      <Grid ColumnDefinitions="*,Auto">
+                        <TextBox Grid.Column="0"
+                                 Text="{Binding NewKeywordInput}"
+                                 Watermark="Add keyword…"
+                                 FontSize="12"
+                                 Padding="9,5"
+                                 Margin="0,0,6,0"
+                                 KeyDown="OnKeywordBoxKeyDown"
+                                 TextChanged="OnKeywordBoxTextChanged" />
+                        <Button Grid.Column="1"
+                                Content="Add"
+                                Classes="SecondaryBtn"
+                                Padding="10,5"
+                                FontSize="12"
+                                Command="{Binding AddKeywordCommand}" />
+                      </Grid>
                     </StackPanel>
-                    <Button Grid.Column="2"
-                            VerticalAlignment="Bottom"
-                            Content="Remove"
-                            Classes="GhostBtn"
+
+                    <!-- Destructive Remove Button -->
+                    <Button Grid.Column="3"
+                            VerticalAlignment="Top"
+                            Margin="0,18,0,0"
+                            Classes="DestructiveBtn"
+                            ToolTip.Tip="Remove rule"
                             Command="{Binding $parent[Window].DataContext.RemoveRuleCommand}"
-                            CommandParameter="{Binding}" />
+                            CommandParameter="{Binding}">
+                      <Viewbox Width="16" Height="16">
+                        <Canvas Width="24" Height="24">
+                          <Path Stroke="{Binding $parent[Button].Foreground}"
+                                StrokeThickness="1.5"
+                                StrokeLineCap="Round"
+                                StrokeJoin="Round"
+                                Data="M 4,7 H 20 M 10,11 V 17 M 14,11 V 17 M 5,7 L 6,19 A 2,2 0 0 0 8,21 H 16 A 2,2 0 0 0 18,19 L 19,7 M 9,7 V 4 A 1,1 0 0 1 10,3 H 14 A 1,1 0 0 1 15,4 V 7" />
+                        </Canvas>
+                      </Viewbox>
+                    </Button>
                   </Grid>
                 </Border>
               </DataTemplate>
@@ -70,7 +175,40 @@
         </StackPanel>
       </ScrollViewer>
 
-      <Grid Grid.Row="2" ColumnDefinitions="Auto,*,Auto,Auto" Margin="0,16,0,0">
+      <!-- Live Rule Tester -->
+      <Border Grid.Row="2" Classes="SubtleBox" Padding="12" Margin="0,12,0,0">
+        <StackPanel Spacing="8">
+          <TextBlock Text="Live rule tester" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource InkSecondaryBrush}" />
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBox Grid.Column="0"
+                     Text="{Binding TestFilename}"
+                     Watermark="Test a filename, e.g. CS101_Lecture_04.pdf or rechnung_2026.pdf"
+                     FontFamily="{StaticResource MonoFont}"
+                     FontSize="12"
+                     Padding="10,6" />
+            <StackPanel Grid.Column="1"
+                        Orientation="Horizontal"
+                        Spacing="7"
+                        VerticalAlignment="Center"
+                        Margin="12,0,0,0"
+                        IsVisible="{Binding HasTestInput}">
+              <Ellipse Width="7"
+                       Height="7"
+                       Fill="{StaticResource SafeDotBrush}"
+                       IsVisible="{Binding TestMatchedRule}"
+                       VerticalAlignment="Center" />
+              <TextBlock Text="{Binding TestResultText}"
+                         FontFamily="{StaticResource MonoFont}"
+                         FontSize="12"
+                         Foreground="{StaticResource InkPrimaryBrush}"
+                         VerticalAlignment="Center" />
+            </StackPanel>
+          </Grid>
+        </StackPanel>
+      </Border>
+
+      <!-- Footer Actions -->
+      <Grid Grid.Row="3" ColumnDefinitions="Auto,*,Auto,Auto" Margin="0,14,0,0">
         <Button Grid.Column="0"
                 Content="Restore Defaults"
                 Classes="GhostBtn"

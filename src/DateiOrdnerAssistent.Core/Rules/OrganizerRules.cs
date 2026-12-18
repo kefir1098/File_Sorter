@@ -17,6 +17,8 @@ public static partial class OrganizerRules
 {
     public static readonly IReadOnlyList<string> CompoundExtensions =
     [
+        ".pkg.tar.zst",
+        ".tar.zst",
         ".tar.gz",
         ".tar.bz2",
         ".tar.xz",
@@ -75,6 +77,9 @@ public static partial class OrganizerRules
                 ".pdf", ".docx", ".doc", ".odt", ".rtf",
                 ".xlsx", ".xls", ".ods", ".pptx", ".ppt",
                 ".odp", ".txt", ".pages", ".numbers", ".key",
+                ".epub", ".mobi", ".djvu", ".xopp", ".goodnotes",
+                ".one", ".apkg", ".colpkg", ".tex", ".bib",
+                ".typ",
             }),
         new(
             Id: "02_Images",
@@ -86,7 +91,8 @@ public static partial class OrganizerRules
                 ".jpg", ".jpeg", ".png", ".webp", ".svg",
                 ".heic", ".heif", ".gif", ".bmp", ".tiff",
                 ".tif", ".ico", ".avif", ".raw", ".cr2",
-                ".nef", ".dng",
+                ".nef", ".dng", ".drawio", ".excalidraw", ".psd",
+                ".ai", ".xcf", ".eps", ".fig",
             }),
         new(
             Id: "03_Videos_and_Audio",
@@ -109,8 +115,9 @@ public static partial class OrganizerRules
             {
                 ".zip", ".rar", ".7z", ".tar", ".gz",
                 ".bz2", ".xz", ".tgz", ".tar.gz", ".tar.bz2",
-                ".tar.xz", ".dmg", ".exe", ".pkg", ".msi",
-                ".deb", ".rpm", ".appimage", ".iso", ".apk",
+                ".tar.xz", ".zst", ".tar.zst", ".pkg.tar.zst", ".dmg",
+                ".exe", ".pkg", ".msi", ".deb", ".rpm",
+                ".appimage", ".iso", ".apk", ".jar", ".whl",
             }),
         new(
             Id: "05_Code_and_Data",
@@ -124,9 +131,13 @@ public static partial class OrganizerRules
                 ".tsv", ".html", ".htm", ".css", ".scss",
                 ".md", ".markdown", ".xml", ".yaml", ".yml",
                 ".toml", ".sql", ".sh", ".bash", ".ps1",
-                ".bat", ".java", ".c", ".cpp", ".h",
-                ".hpp", ".rs", ".go", ".rb", ".php",
-                ".swift", ".kt", ".ipynb", ".sqlite", ".db",
+                ".bat", ".java", ".c", ".cpp", ".cc",
+                ".h", ".hpp", ".cs", ".csproj", ".sln",
+                ".rs", ".go", ".rb", ".php", ".swift",
+                ".kt", ".ipynb", ".sqlite", ".db", ".r",
+                ".rmd", ".qmd", ".m", ".mat", ".jl",
+                ".nb", ".vue", ".svelte", ".sav", ".dta",
+                ".parquet", ".ggb", ".ini",
             }),
         new(
             Id: "99_Other",
@@ -145,10 +156,167 @@ public static partial class OrganizerRules
     public static readonly IReadOnlyDictionary<string, CategoryDefinition> CategoryById =
         Categories.ToDictionary(c => c.Id, StringComparer.Ordinal);
 
-    public static readonly IReadOnlySet<string> AllManagedFolders =
-        new HashSet<string>(Categories.Select(c => c.Folder), StringComparer.Ordinal);
+    public static readonly IReadOnlyDictionary<string, string> LegacyFolderByCategoryId =
+        new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["01_Documents"] = "01_Dokumente",
+            ["02_Images"] = "02_Bilder",
+            ["03_Videos_and_Audio"] = "03_Videos_und_Audio",
+            ["04_Archives_and_Installers"] = "04_Archive_und_Installer",
+            ["05_Code_and_Data"] = "05_Code_und_Daten",
+            ["99_Other"] = "99_Sonstiges",
+            ["_Needs_Review"] = "_Zur_Pruefung",
+        };
 
-    public static Dictionary<string, List<string>> CreateDefaultDocSubfolderRules() => new(StringComparer.Ordinal)
+    public static readonly IReadOnlyDictionary<string, string> LegacyDocSubfolderByEnglish =
+        new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["Invoices"] = "Rechnungen",
+            ["Contracts"] = "Vertraege",
+            ["Notes"] = "Notizen",
+        };
+
+    public static readonly IReadOnlyDictionary<string, string> CategoryIdByFolder = BuildCategoryIdByFolder();
+
+    public static readonly IReadOnlySet<string> AllManagedFolders =
+        new HashSet<string>(CategoryIdByFolder.Keys, StringComparer.Ordinal);
+
+    private static IReadOnlyDictionary<string, string> BuildCategoryIdByFolder()
+    {
+        var map = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (CategoryDefinition cat in Categories)
+        {
+            map[cat.Folder] = cat.Id;
+        }
+        foreach ((string catId, string legacyFolder) in LegacyFolderByCategoryId)
+        {
+            map[legacyFolder] = catId;
+        }
+        return map;
+    }
+
+    public static string ResolveCategoryFolderForDirectory(string targetDir, string categoryId)
+    {
+        string canonical = CategoryById.TryGetValue(categoryId, out CategoryDefinition? cat)
+            ? cat.Folder
+            : categoryId;
+
+        if (string.IsNullOrWhiteSpace(targetDir) || !Directory.Exists(targetDir))
+        {
+            return canonical;
+        }
+
+        if (Directory.Exists(Path.Combine(targetDir, canonical)))
+        {
+            return canonical;
+        }
+
+        if (LegacyFolderByCategoryId.TryGetValue(categoryId, out string? legacy)
+            && Directory.Exists(Path.Combine(targetDir, legacy)))
+        {
+            return legacy;
+        }
+
+        return canonical;
+    }
+
+    public static string ResolveDestRelDirForDirectory(string targetDir, string canonicalDestRelDir)
+    {
+        if (string.IsNullOrWhiteSpace(canonicalDestRelDir))
+        {
+            return canonicalDestRelDir;
+        }
+
+        string[] parts = canonicalDestRelDir.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length == 0)
+        {
+            return canonicalDestRelDir;
+        }
+
+        string categoryId = CategoryIdByFolder.GetValueOrDefault(parts[0], parts[0]);
+        string resolvedTop = ResolveCategoryFolderForDirectory(targetDir, categoryId);
+
+        if (parts.Length == 1)
+        {
+            return resolvedTop;
+        }
+
+        string sub = parts[1];
+        string rest = parts.Length > 2 ? "/" + string.Join('/', parts.Skip(2)) : string.Empty;
+        if (!string.IsNullOrWhiteSpace(targetDir) && Directory.Exists(targetDir))
+        {
+            if (Directory.Exists(Path.Combine(targetDir, resolvedTop, sub)))
+            {
+                return $"{resolvedTop}/{sub}{rest}";
+            }
+            if (LegacyDocSubfolderByEnglish.TryGetValue(sub, out string? legacySub)
+                && Directory.Exists(Path.Combine(targetDir, resolvedTop, legacySub)))
+            {
+                return $"{resolvedTop}/{legacySub}{rest}";
+            }
+        }
+
+        return $"{resolvedTop}/{sub}{rest}";
+    }
+
+    public static Dictionary<string, List<string>> CreateDefaultDocSubfolderRules() =>
+        CreateStudentDocSubfolderRules();
+
+    public static Dictionary<string, List<string>> CreateStudentDocSubfolderRules() => new(StringComparer.Ordinal)
+    {
+        ["Exams"] =
+        [
+            "exam", "exams", "midterm", "final", "finals",
+            "quiz", "quizzes", "test", "klausur", "altklausur",
+            "klausuren", "pruefung", "pruefungen", "probe", "probeklausur",
+            "mock",
+        ],
+        ["Assignments"] =
+        [
+            "assignment", "assignments", "homework", "hw", "exercise",
+            "exercises", "problemset", "pset", "lab", "labs",
+            "worksheet", "uebung", "uebungen", "uebungsblatt", "aufgabe",
+            "aufgaben", "aufgabenblatt", "abgabe", "hausaufgabe", "hausaufgaben",
+            "praktikum", "tutorium",
+        ],
+        ["Lectures"] =
+        [
+            "lecture", "lectures", "slides", "slide", "syllabus",
+            "curriculum", "script", "skript", "vorlesung", "vorlesungen",
+            "vl", "folien", "kapitel", "chapter", "textbook",
+            "lehrbuch", "reader", "handout",
+        ],
+        ["Papers"] =
+        [
+            "paper", "papers", "thesis", "dissertation", "essay",
+            "report", "abstract", "bibliography", "citation", "citations",
+            "literature", "seminararbeit", "hausarbeit", "bachelorarbeit", "masterarbeit",
+            "facharbeit", "referat", "literatur", "quelle", "quellen",
+            "studie",
+        ],
+        ["Invoices"] =
+        [
+            "invoice", "receipt", "bill", "statement", "rechnung",
+            "quittung", "beleg", "mahnung", "gutschrift", "abrechnung",
+            "kassenbon", "honorar",
+        ],
+        ["Contracts"] =
+        [
+            "contract", "agreement", "nda", "lease", "policy",
+            "vertrag", "vertraege", "kuendigung", "vereinbarung", "police",
+            "mietvertrag", "arbeitsvertrag",
+        ],
+        ["Notes"] =
+        [
+            "note", "notes", "memo", "todo", "meeting",
+            "minutes", "summary", "notiz", "notizen", "protokoll",
+            "mitschrift", "ideen", "zusammenfassung", "lernzettel", "karteikarte",
+            "karteikarten", "flashcard", "flashcards", "cheatsheet", "spickzettel",
+            "formelsammlung",
+        ],
+    };
+
+    public static Dictionary<string, List<string>> CreateMinimalDocSubfolderRules() => new(StringComparer.Ordinal)
     {
         ["Invoices"] =
         [
@@ -172,6 +340,89 @@ public static partial class OrganizerRules
 
     [GeneratedRegex(@"^(?:(?:sort|sortier)_log(?:_\d+)?\.txt|undo_(?:sort|sortierung)(?:_\d+)?\.(?:json|py))$", RegexOptions.IgnoreCase)]
     private static partial Regex OrganizerArtifactRegex();
+
+    [GeneratedRegex(@"^([A-Za-z]{2,5})([-_\s]?)(\d{3,4})(?=[_\-\s.]|$)", RegexOptions.CultureInvariant)]
+    private static partial Regex CourseCodeRegex();
+
+    private static readonly HashSet<string> ExcludedCoursePrefixes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "IMG", "DSC", "VID", "MOV", "PXL", "DCIM", "SCAN", "DOC", "PDF",
+        "FILE", "COPY", "TEMP", "PART", "TAX", "INV", "VER", "REV", "APP",
+        "WIN", "MAC", "ZIP", "TMP", "BAK", "LOG", "CSV", "SQL", "TEST",
+        "DEMO", "OLD", "NEW", "RFC", "ISO",
+    };
+
+    public static string? TryExtractCourseCode(string stem)
+    {
+        if (string.IsNullOrWhiteSpace(stem))
+        {
+            return null;
+        }
+
+        Match m = CourseCodeRegex().Match(stem.TrimStart());
+        if (!m.Success)
+        {
+            return null;
+        }
+
+        string prefix = m.Groups[1].Value.ToUpperInvariant();
+        string separator = m.Groups[2].Value;
+        string digits = m.Groups[3].Value;
+
+        if (ExcludedCoursePrefixes.Contains(prefix))
+        {
+            return null;
+        }
+
+        // Ignore calendar years such as DOC-2025 or ECON_2026 when separated from the prefix.
+        if (!string.IsNullOrEmpty(separator)
+            && digits.Length == 4
+            && int.TryParse(digits, NumberStyles.None, CultureInfo.InvariantCulture, out int year)
+            && year is >= 1900 and <= 2099)
+        {
+            return null;
+        }
+
+        return prefix + digits;
+    }
+
+    public static bool MatchesKeyword(string stemNorm, string kwNorm)
+    {
+        if (string.IsNullOrEmpty(stemNorm) || string.IsNullOrEmpty(kwNorm))
+        {
+            return false;
+        }
+
+        // Longer keywords safely match inside German compound nouns (e.g., Stromrechnung, Altklausur).
+        if (kwNorm.Length >= 5)
+        {
+            return stemNorm.Contains(kwNorm, StringComparison.Ordinal);
+        }
+
+        // Short keywords (<= 4 chars, e.g., nda, lab, vl, hw) require non-letter boundaries
+        // so unrelated words like "standard" or "collaborate" are not misclassified.
+        int searchFrom = 0;
+        while (searchFrom <= stemNorm.Length - kwNorm.Length)
+        {
+            int idx = stemNorm.IndexOf(kwNorm, searchFrom, StringComparison.Ordinal);
+            if (idx < 0)
+            {
+                return false;
+            }
+
+            bool startBoundary = idx == 0 || !char.IsLetter(stemNorm[idx - 1]);
+            int afterIdx = idx + kwNorm.Length;
+            bool endBoundary = afterIdx == stemNorm.Length || !char.IsLetter(stemNorm[afterIdx]);
+            if (startBoundary && endBoundary)
+            {
+                return true;
+            }
+
+            searchFrom = idx + 1;
+        }
+
+        return false;
+    }
 
     private static readonly JsonSerializerOptions ConfigJsonOptions = new()
     {
@@ -424,7 +675,8 @@ public static partial class OrganizerRules
     public static ClassificationResult ClassifyFile(
         string filename,
         IDictionary<string, List<string>>? subfolderRules = null,
-        bool enableSubfolders = true)
+        bool enableSubfolders = true,
+        bool enableCourseFolders = true)
     {
         (string stem, string ext) = SplitStemAndExt(filename);
         string extLower = ext.ToLowerInvariant();
@@ -435,6 +687,20 @@ public static partial class OrganizerRules
             {
                 if (cat.Id == "01_Documents" && enableSubfolders)
                 {
+                    if (enableCourseFolders)
+                    {
+                        string? courseCode = TryExtractCourseCode(stem);
+                        if (!string.IsNullOrEmpty(courseCode))
+                        {
+                            return new ClassificationResult(
+                                Category: "01_Documents",
+                                CategoryLabel: cat.Label,
+                                DestRelDir: $"01_Documents/Courses/{courseCode}",
+                                IsUnclear: false,
+                                Reason: $"Document ({extLower}) + course code '{courseCode}'");
+                        }
+                    }
+
                     IDictionary<string, List<string>> rules = subfolderRules ?? CreateDefaultDocSubfolderRules();
                     string stemNorm = NormalizeForMatching(stem);
                     foreach ((string subfolder, List<string> keywords) in rules)
@@ -442,7 +708,7 @@ public static partial class OrganizerRules
                         foreach (string kw in keywords)
                         {
                             string kwNorm = NormalizeForMatching(kw);
-                            if (!string.IsNullOrEmpty(kwNorm) && stemNorm.Contains(kwNorm, StringComparison.Ordinal))
+                            if (MatchesKeyword(stemNorm, kwNorm))
                             {
                                 return new ClassificationResult(
                                     Category: "01_Documents",
@@ -452,6 +718,23 @@ public static partial class OrganizerRules
                                     Reason: $"Document ({extLower}) + keyword '{kw}'");
                             }
                         }
+                    }
+
+                    string? studySubfolder = extLower switch
+                    {
+                        ".apkg" or ".colpkg" => "Notes",
+                        ".xopp" or ".goodnotes" or ".one" => "Notes",
+                        ".epub" or ".mobi" or ".djvu" => "Lectures",
+                        _ => null,
+                    };
+                    if (!string.IsNullOrEmpty(studySubfolder))
+                    {
+                        return new ClassificationResult(
+                            Category: "01_Documents",
+                            CategoryLabel: cat.Label,
+                            DestRelDir: $"01_Documents/{studySubfolder}",
+                            IsUnclear: false,
+                            Reason: $"Study format ({extLower})");
                     }
                 }
 
@@ -485,6 +768,7 @@ public static partial class OrganizerRules
         var fallback = new OrganizerConfig
         {
             EnableSubfolders = true,
+            EnableCourseFolders = true,
             SubfolderRules = CreateDefaultDocSubfolderRules(),
         };
 
@@ -504,6 +788,7 @@ public static partial class OrganizerRules
             return new OrganizerConfig
             {
                 EnableSubfolders = raw.EnableSubfolders,
+                EnableCourseFolders = raw.EnableCourseFolders,
                 SubfolderRules = NormalizeSubfolderRules(raw.SubfolderRules),
             };
         }
@@ -518,6 +803,7 @@ public static partial class OrganizerRules
         var payload = new OrganizerConfig
         {
             EnableSubfolders = data.EnableSubfolders,
+            EnableCourseFolders = data.EnableCourseFolders,
             SubfolderRules = NormalizeSubfolderRules(data.SubfolderRules),
         };
 

@@ -88,6 +88,14 @@ public static class DemoFolderFactory
         File.WriteAllBytes(Path.Combine(resolved, "Team_Presentation.pptx"), Encoding.UTF8.GetBytes("PK\x03\x04Demo-Slides"));
         File.WriteAllBytes(Path.Combine(resolved, "User_Manual.pdf"), Encoding.UTF8.GetBytes("%PDF-1.4\n% General User Manual\n"));
 
+        // Student & academic sample files
+        File.WriteAllBytes(Path.Combine(resolved, "CS101_Lecture_04_Trees.pdf"), Encoding.UTF8.GetBytes("%PDF-1.4\n% CS101 Binary Trees Lecture\n"));
+        File.WriteAllBytes(Path.Combine(resolved, "Assignment_02_Calculus.pdf"), Encoding.UTF8.GetBytes("%PDF-1.4\n% Calculus Problem Set 02\n"));
+        File.WriteAllBytes(Path.Combine(resolved, "Altklausur_Statistics_2025.pdf"), Encoding.UTF8.GetBytes("%PDF-1.4\n% Past Statistics Exam\n"));
+        File.WriteAllText(Path.Combine(resolved, "Bachelor_Thesis_Draft.tex"), "\\documentclass{article}\n\\begin{document}Draft\\end{document}\n", Encoding.UTF8);
+        File.WriteAllBytes(Path.Combine(resolved, "Biology_Flashcards.apkg"), Encoding.UTF8.GetBytes("PK\x03\x04DemoAnkiDeck"));
+        File.WriteAllText(Path.Combine(resolved, "Week04_Handwritten.xopp"), "<xournal version=\"1.2\"/>\n", Encoding.UTF8);
+
         // 02_Images (including identical backup duplicate)
         byte[] photoBytes = [0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, (byte)'J', (byte)'F', (byte)'I', (byte)'F', 0x00, (byte)'D', (byte)'e', (byte)'m', (byte)'o'];
         File.WriteAllBytes(Path.Combine(resolved, "IMG_4821.jpg"), photoBytes);

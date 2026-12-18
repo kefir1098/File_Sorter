@@ -4,6 +4,7 @@
         x:Class="DateiOrdnerAssistent.Desktop.Views.MainWindow"
         x:DataType="vm:MainViewModel"
         Title="File Assistant"
+        Icon="avares://DateiOrdnerAssistent.Desktop/Assets/AppIcon.ico"
         Width="1220"
         Height="780"
         MinWidth="960"
@@ -77,7 +78,7 @@
     <!-- Main Content Area -->
     <Grid Grid.Row="2" Margin="24,18,24,16">
 
-      <!-- 1. START SCREEN (Empty State Only — Single Centered Focus Area) -->
+      <!-- 1. START SCREEN (Dropzone + Quick Access + Optional Recent) -->
       <StackPanel IsVisible="{Binding ShowWelcome}"
                   VerticalAlignment="Center"
                   HorizontalAlignment="Center"
@@ -147,7 +148,7 @@
           </StackPanel>
         </Grid>
 
-        <!-- Quick-Access Pills directly beneath the Dropzone -->
+        <!-- Quick Access Pills -->
         <StackPanel Spacing="8" HorizontalAlignment="Center">
           <TextBlock Text="Quick access"
                      FontSize="11.5"
@@ -173,6 +174,32 @@
             </ItemsControl.ItemTemplate>
           </ItemsControl>
         </StackPanel>
+
+        <!-- Optional Recent Row (shown only after organizing custom folders) -->
+        <StackPanel Spacing="6" HorizontalAlignment="Center" IsVisible="{Binding HasRecentDirectories}">
+          <TextBlock Text="Recent"
+                     FontSize="11.5"
+                     FontWeight="Medium"
+                     Foreground="{StaticResource InkMutedBrush}"
+                     HorizontalAlignment="Center" />
+          <ItemsControl ItemsSource="{Binding RecentDirectories}" HorizontalAlignment="Center">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <WrapPanel Orientation="Horizontal" HorizontalAlignment="Center" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:QuickDirectoryViewModel">
+                <Button Content="{Binding Label}"
+                        Classes="ChipBtn"
+                        Margin="3,0,3,4"
+                        ToolTip.Tip="{Binding TooltipText}"
+                        Command="{Binding $parent[Window].DataContext.SelectQuickDirCommand}"
+                        CommandParameter="{Binding}" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
       </StackPanel>
 
       <!-- 2. LOADED / ANALYSIS STATE (Responsive up to 1240px) -->
@@ -181,7 +208,7 @@
             HorizontalAlignment="Stretch"
             RowDefinitions="Auto,Auto,Auto,*">
 
-        <!-- Top Folder Bar + Quick Pills (shown only when a folder is loaded) -->
+        <!-- Top Folder Bar + Quick Pills -->
         <StackPanel Grid.Row="0" Spacing="8" Margin="0,0,0,12">
           <Grid ColumnDefinitions="*,Auto,Auto">
             <!-- Sandbox Demo Pill Display -->
@@ -229,7 +256,6 @@
                     IsEnabled="{Binding IsNotBusy}"
                     Click="OnBrowseFolderClick" />
 
-            <!-- Demoted to Secondary so only the Footer Action is the single white Primary CTA -->
             <Button Grid.Column="2"
                     Content="Re-analyze"
                     Classes="SecondaryBtn"
@@ -258,38 +284,83 @@
           </ItemsControl>
         </StackPanel>
 
-        <!-- Compact Hairline Summary Strip -->
+        <!-- Clickable KPI Filter Strip (Single Source of Truth for Counts & Filters) -->
         <Border Grid.Row="1"
                 Classes="PanelCard"
                 Padding="0"
+                ClipToBounds="True"
                 Margin="0,0,0,12"
                 IsVisible="{Binding HasAnalysis}">
           <Grid ColumnDefinitions="*,1,*,1,*,1,*">
-            <StackPanel Grid.Column="0" Spacing="2" Margin="18,11">
-              <TextBlock Text="To sort" FontSize="11.5" FontWeight="Medium" Foreground="{StaticResource InkSecondaryBrush}" />
-              <TextBlock Text="{Binding StatSortCount}" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource InkPrimaryBrush}" />
-            </StackPanel>
+            <!-- KPI 1: To sort -->
+            <Button Grid.Column="0"
+                    Classes="KpiCardBtn"
+                    Classes.ActiveKpi="{Binding IsFilterAll}"
+                    Command="{Binding SelectFilterModeCommand}"
+                    CommandParameter="all"
+                    ToolTip.Tip="Show all files planned for sorting">
+              <StackPanel Spacing="2">
+                <TextBlock Text="To sort" FontSize="11.5" FontWeight="Medium" Foreground="{StaticResource InkSecondaryBrush}" />
+                <TextBlock Text="{Binding TotalPlanCount}" FontSize="21" FontWeight="SemiBold" Foreground="{StaticResource InkPrimaryBrush}" />
+              </StackPanel>
+            </Button>
             <Border Grid.Column="1" Background="{StaticResource BorderSubtleBrush}" />
 
-            <StackPanel Grid.Column="2" Spacing="2" Margin="18,11">
-              <TextBlock Text="Needs review" FontSize="11.5" FontWeight="Medium" Foreground="{StaticResource InkSecondaryBrush}" />
-              <StackPanel Orientation="Horizontal" Spacing="8">
-                <TextBlock Text="{Binding StatReviewCount}" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource AccentReviewBrush}" />
-                <TextBlock Text="{Binding StatReviewSub}" FontSize="11.5" Foreground="{StaticResource InkMutedBrush}" VerticalAlignment="Bottom" Margin="0,0,0,2" />
+            <!-- KPI 2: Needs review (Conditional Amber only when > 0) -->
+            <Button Grid.Column="2"
+                    Classes="KpiCardBtn"
+                    Classes.ActiveKpi="{Binding IsFilterReview}"
+                    Command="{Binding SelectFilterModeCommand}"
+                    CommandParameter="review"
+                    ToolTip.Tip="Show duplicates and temporary files routed to review">
+              <StackPanel Spacing="2">
+                <TextBlock Text="Needs review" FontSize="11.5" FontWeight="Medium" Foreground="{StaticResource InkSecondaryBrush}" />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <TextBlock Text="{Binding TotalReviewCount}"
+                             FontSize="21"
+                             FontWeight="SemiBold"
+                             Classes="KpiValue"
+                             Classes.HasAlert="{Binding HasReviewItems}" />
+                  <TextBlock Text="{Binding StatReviewSub}"
+                             FontSize="11.5"
+                             Foreground="{StaticResource InkMutedBrush}"
+                             VerticalAlignment="Bottom"
+                             Margin="0,0,0,2" />
+                </StackPanel>
               </StackPanel>
-            </StackPanel>
+            </Button>
             <Border Grid.Column="3" Background="{StaticResource BorderSubtleBrush}" />
 
-            <StackPanel Grid.Column="4" Spacing="2" Margin="18,11">
-              <TextBlock Text="Conflicts" FontSize="11.5" FontWeight="Medium" Foreground="{StaticResource InkSecondaryBrush}" />
-              <TextBlock Text="{Binding StatConflictsCount}" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource AccentReviewBrush}" />
-            </StackPanel>
+            <!-- KPI 3: Conflicts (Conditional Amber only when > 0) -->
+            <Button Grid.Column="4"
+                    Classes="KpiCardBtn"
+                    Classes.ActiveKpi="{Binding IsFilterConflicts}"
+                    Command="{Binding SelectFilterModeCommand}"
+                    CommandParameter="conflicts"
+                    ToolTip.Tip="Show filename collisions requiring resolution">
+              <StackPanel Spacing="2">
+                <TextBlock Text="Conflicts" FontSize="11.5" FontWeight="Medium" Foreground="{StaticResource InkSecondaryBrush}" />
+                <TextBlock Text="{Binding TotalConflictsCount}"
+                           FontSize="21"
+                           FontWeight="SemiBold"
+                           Classes="KpiValue"
+                           Classes.HasAlert="{Binding HasConflicts}" />
+              </StackPanel>
+            </Button>
             <Border Grid.Column="5" Background="{StaticResource BorderSubtleBrush}" />
 
-            <StackPanel Grid.Column="6" Spacing="2" Margin="18,11">
-              <TextBlock Text="Protected" FontSize="11.5" FontWeight="Medium" Foreground="{StaticResource InkSecondaryBrush}" />
-              <TextBlock Text="{Binding StatProtectedCount}" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource InkSecondaryBrush}" />
-            </StackPanel>
+            <!-- KPI 4: Protected -->
+            <Button Grid.Column="6"
+                    Classes="KpiCardBtn"
+                    Classes.ActiveKpi="{Binding IsFilterProtected}"
+                    Command="{Binding SelectFilterModeCommand}"
+                    CommandParameter="protected"
+                    ToolTip.Tip="Inspect hidden files, system metadata, subfolders, and protected projects">
+              <StackPanel Spacing="2">
+                <TextBlock Text="Protected" FontSize="11.5" FontWeight="Medium" Foreground="{StaticResource InkSecondaryBrush}" />
+                <TextBlock Text="{Binding ProtectedCount}" FontSize="21" FontWeight="SemiBold" Foreground="{StaticResource InkSecondaryBrush}" />
+              </StackPanel>
+            </Button>
           </Grid>
         </Border>
 
@@ -375,7 +446,7 @@
           </StackPanel>
         </Border>
 
-        <!-- Workspace Card (Toolbar + Sticky Table Header + Scrollable List) -->
+        <!-- Workspace Card (Clean Toolbar + Sticky Table Header + Scrollable List) -->
         <Border Grid.Row="3"
                 Classes="PanelCard"
                 Padding="0"
@@ -383,34 +454,14 @@
                 IsVisible="{Binding HasAnalysis}">
           <Grid RowDefinitions="Auto,Auto,*">
 
-            <!-- Toolbar -->
-            <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto,Auto" Margin="16,12">
-              <!-- Filter Tabs / Chips with Live Counters -->
-              <WrapPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0">
-                <Button Content="{Binding AllFilterText}"
-                        Classes="ChipBtn"
-                        Classes.ActiveFilter="{Binding IsFilterAll}"
-                        Margin="0,0,6,0"
-                        Command="{Binding SelectFilterModeCommand}"
-                        CommandParameter="all" />
-                <Button Content="{Binding ConflictsFilterText}"
-                        Classes="ChipBtn"
-                        Classes.ActiveFilter="{Binding IsFilterConflicts}"
-                        Margin="0,0,6,0"
-                        Command="{Binding SelectFilterModeCommand}"
-                        CommandParameter="conflicts" />
-                <Button Content="{Binding ReviewFilterText}"
-                        Classes="ChipBtn"
-                        Classes.ActiveFilter="{Binding IsFilterReview}"
-                        Margin="0,0,6,0"
-                        Command="{Binding SelectFilterModeCommand}"
-                        CommandParameter="review" />
-                <Button Content="{Binding ProtectedFilterText}"
-                        Classes="ChipBtn"
-                        Classes.ActiveFilter="{Binding IsFilterProtected}"
-                        Command="{Binding SelectFilterModeCommand}"
-                        CommandParameter="protected" />
-              </WrapPanel>
+            <!-- Clean Non-Redundant Toolbar -->
+            <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto,Auto" Margin="16,11">
+              <TextBlock Grid.Column="0"
+                         Text="{Binding ActiveSectionHeading}"
+                         FontSize="13.5"
+                         FontWeight="SemiBold"
+                         Foreground="{StaticResource InkPrimaryBrush}"
+                         VerticalAlignment="Center" />
 
               <CheckBox Grid.Column="1"
                         IsChecked="{Binding EnableSubfolders}"
@@ -421,7 +472,7 @@
                         IsVisible="{Binding IsPlanViewVisible}" />
 
               <TextBox Grid.Column="2"
-                       Width="230"
+                       Width="250"
                        Text="{Binding SearchQuery}"
                        Watermark="Filter by file, type, or folder…"
                        FontSize="12.5"
@@ -489,9 +540,27 @@
                              VerticalAlignment="Center" />
                 </Grid>
 
-                <!-- Protected Sticky Header -->
-                <Grid ColumnDefinitions="1.3*,0.85*,1*,1.6*"
-                      IsVisible="{Binding IsProtectedViewVisible}">
+                <!-- Protected Sticky Header (3-col when Markers empty) -->
+                <Grid ColumnDefinitions="2.2*,0.9*,1.6*">
+                  <Grid.IsVisible>
+                    <MultiBinding Converter="{x:Static BoolConverters.And}">
+                      <Binding Path="IsProtectedViewVisible" />
+                      <Binding Path="NoProtectedMarkers" />
+                    </MultiBinding>
+                  </Grid.IsVisible>
+                  <TextBlock Grid.Column="0" Text="Item" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource InkSecondaryBrush}" Margin="0,0,12,0" />
+                  <TextBlock Grid.Column="1" Text="Type" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource InkSecondaryBrush}" Margin="0,0,12,0" />
+                  <TextBlock Grid.Column="2" Text="Protection reason" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource InkSecondaryBrush}" />
+                </Grid>
+
+                <!-- Protected Sticky Header (4-col when Markers exist) -->
+                <Grid ColumnDefinitions="1.3*,0.85*,1*,1.6*">
+                  <Grid.IsVisible>
+                    <MultiBinding Converter="{x:Static BoolConverters.And}">
+                      <Binding Path="IsProtectedViewVisible" />
+                      <Binding Path="HasAnyProtectedMarkers" />
+                    </MultiBinding>
+                  </Grid.IsVisible>
                   <TextBlock Grid.Column="0" Text="Item" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource InkSecondaryBrush}" Margin="0,0,12,0" />
                   <TextBlock Grid.Column="1" Text="Type" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource InkSecondaryBrush}" Margin="0,0,12,0" />
                   <TextBlock Grid.Column="2" Text="Markers" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource InkSecondaryBrush}" Margin="0,0,12,0" />
@@ -516,7 +585,6 @@
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:FolderGroupViewModel">
                       <StackPanel>
-                        <!-- Folder Accordion Header -->
                         <Border Classes="GroupHeader">
                           <Grid ColumnDefinitions="36,*,Auto,Auto">
                             <CheckBox Grid.Column="0"
@@ -577,7 +645,6 @@
                           </Grid>
                         </Border>
 
-                        <!-- Rows inside Group -->
                         <ItemsControl ItemsSource="{Binding Items}" IsVisible="{Binding IsExpanded}">
                           <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="vm:PlanItemViewModel">
@@ -590,7 +657,6 @@
                                             VerticalAlignment="Top"
                                             Margin="0,4,0,0" />
 
-                                  <!-- File -->
                                   <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center" Margin="0,0,14,0">
                                     <TextBlock Text="{Binding Filename}"
                                                FontFamily="{StaticResource MonoFont}"
@@ -604,7 +670,6 @@
                                                Foreground="{StaticResource InkSecondaryBrush}" />
                                   </StackPanel>
 
-                                  <!-- Destination + Conflict Resolution -->
                                   <StackPanel Grid.Column="2" Spacing="5" VerticalAlignment="Center" Margin="0,0,16,0">
                                     <ComboBox ItemsSource="{Binding DestinationOptions}"
                                               SelectedItem="{Binding SelectedDestination, Mode=TwoWay}"
@@ -636,7 +701,6 @@
                                     </Grid>
                                   </StackPanel>
 
-                                  <!-- Status & Rule (Exception Principle) -->
                                   <StackPanel Grid.Column="3" Spacing="4" VerticalAlignment="Center">
                                     <Border IsVisible="{Binding ShowExceptionBadge}"
                                             Background="{Binding ExceptionBadgeBg}"
@@ -695,7 +759,6 @@
                                     VerticalAlignment="Top"
                                     Margin="0,4,0,0" />
 
-                          <!-- File -->
                           <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center" Margin="0,0,14,0">
                             <TextBlock Text="{Binding Filename}"
                                        FontFamily="{StaticResource MonoFont}"
@@ -709,7 +772,6 @@
                                        Foreground="{StaticResource InkSecondaryBrush}" />
                           </StackPanel>
 
-                          <!-- Destination + Conflict Resolution -->
                           <StackPanel Grid.Column="2" Spacing="5" VerticalAlignment="Center" Margin="0,0,16,0">
                             <ComboBox ItemsSource="{Binding DestinationOptions}"
                                       SelectedItem="{Binding SelectedDestination, Mode=TwoWay}"
@@ -741,7 +803,6 @@
                             </Grid>
                           </StackPanel>
 
-                          <!-- Status & Rule (Exception Principle) -->
                           <StackPanel Grid.Column="3" Spacing="4" VerticalAlignment="Center">
                             <Border IsVisible="{Binding ShowExceptionBadge}"
                                     Background="{Binding ExceptionBadgeBg}"
@@ -787,12 +848,53 @@
                   </StackPanel>
                 </Border>
 
-                <!-- PROTECTED ITEMS VIEW -->
+                <!-- PROTECTED ITEMS VIEW (3-column compact when no markers) -->
                 <ItemsControl ItemsSource="{Binding FilteredProtectedItems}">
                   <ItemsControl.IsVisible>
                     <MultiBinding Converter="{x:Static BoolConverters.And}">
                       <Binding Path="IsProtectedViewVisible" />
                       <Binding Path="HasProtectedItems" />
+                      <Binding Path="NoProtectedMarkers" />
+                    </MultiBinding>
+                  </ItemsControl.IsVisible>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:ProtectedItemViewModel">
+                      <Border BorderBrush="{StaticResource BorderSubtleBrush}"
+                              BorderThickness="0,0,0,1"
+                              Padding="16,10">
+                        <Grid ColumnDefinitions="2.2*,0.9*,1.6*">
+                          <TextBlock Grid.Column="0"
+                                     Text="{Binding Name}"
+                                     FontFamily="{StaticResource MonoFont}"
+                                     FontSize="12.5"
+                                     FontWeight="Medium"
+                                     Foreground="{StaticResource InkPrimaryBrush}"
+                                     Margin="0,0,12,0"
+                                     TextTrimming="CharacterEllipsis"
+                                     ToolTip.Tip="{Binding Name}" />
+                          <TextBlock Grid.Column="1"
+                                     Text="{Binding KindLabel}"
+                                     FontSize="12"
+                                     Margin="0,0,12,0"
+                                     Foreground="{StaticResource InkSecondaryBrush}" />
+                          <TextBlock Grid.Column="2"
+                                     Text="{Binding Reason}"
+                                     FontSize="12"
+                                     Foreground="{StaticResource InkSecondaryBrush}"
+                                     TextWrapping="Wrap" />
+                        </Grid>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <!-- PROTECTED ITEMS VIEW (4-column when markers exist) -->
+                <ItemsControl ItemsSource="{Binding FilteredProtectedItems}">
+                  <ItemsControl.IsVisible>
+                    <MultiBinding Converter="{x:Static BoolConverters.And}">
+                      <Binding Path="IsProtectedViewVisible" />
+                      <Binding Path="HasProtectedItems" />
+                      <Binding Path="HasAnyProtectedMarkers" />
                     </MultiBinding>
                   </ItemsControl.IsVisible>
                   <ItemsControl.ItemTemplate>
@@ -868,7 +970,6 @@
             <Run Text="selected ·" />
           </TextBlock>
 
-          <!-- Interactive New Folders Button with Flyout -->
           <Button Content="{Binding NewDirsButtonText}"
                   Classes="FooterLinkBtn"
                   IsEnabled="{Binding HasNewDirsToCreate}"

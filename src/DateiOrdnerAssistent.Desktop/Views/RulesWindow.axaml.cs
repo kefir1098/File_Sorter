@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using DateiOrdnerAssistent.Core.Models;
 using DateiOrdnerAssistent.Desktop.ViewModels;
@@ -15,6 +16,26 @@ public partial class RulesWindow : Window
     public RulesWindow(RulesViewModel vm) : this()
     {
         DataContext = vm;
+    }
+
+    private void OnKeywordBoxKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter && sender is TextBox tb && tb.DataContext is RuleEntryViewModel entry)
+        {
+            entry.AddKeywordFromInput();
+            e.Handled = true;
+        }
+    }
+
+    private void OnKeywordBoxTextChanged(object? sender, TextChangedEventArgs e)
+    {
+        if (sender is TextBox tb
+            && tb.DataContext is RuleEntryViewModel entry
+            && !string.IsNullOrEmpty(tb.Text)
+            && tb.Text.Contains(','))
+        {
+            entry.AddKeywordFromInput();
+        }
     }
 
     private void OnCancelClick(object? sender, RoutedEventArgs e) => Close(null);

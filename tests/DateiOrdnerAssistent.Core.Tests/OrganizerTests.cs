@@ -479,4 +479,111 @@ public sealed class OrganizerTests : IDisposable
         Assert.True(analysis.Summary.ConflictsCount >= 1);
         Assert.True(analysis.Summary.ProtectedCount >= 5);
     }
+
+    [Fact]
+    public void AnalyzeAndExecute_ReusesExistingLocalizedGermanTargetFolders()
+    {
+        string dir = CreateSubDir("legacy_german_folders");
+        string legacyInvoices = Path.Combine(dir, "01_Dokumente", "Rechnungen");
+        string legacyImages = Path.Combine(dir, "02_Bilder");
+        Directory.CreateDirectory(legacyInvoices);
+        Directory.CreateDirectory(legacyImages);
+        File.WriteAllBytes(Path.Combine(legacyInvoices, "alt_rechnung.pdf"), Encoding.UTF8.GetBytes("old"));
+
+        File.WriteAllBytes(Path.Combine(dir, "Rechnung_2026.pdf"), Encoding.UTF8.GetBytes("new-inv"));
+        File.WriteAllBytes(Path.Combine(dir, "urlaub.jpg"), Encoding.UTF8.GetBytes("new-img"));
+
+        AnalysisResult analysis = OrganizerEngine.AnalyzeDirectory(dir);
+        Dictionary<string, PlanItem> byName = analysis.Plan.ToDictionary(p => p.Filename, StringComparer.Ordinal);
+        Assert.Equal("01_Dokumente/Rechnungen", byName["Rechnung_2026.pdf"].DestRelDir);
+        Assert.Equal("02_Bilder", byName["urlaub.jpg"].DestRelDir);
+
+        Dictionary<string, ProtectedItem> protectedByName = analysis.Protected.ToDictionary(p => p.Name, StringComparer.Ordinal);
+        Assert.Equal("managed_folder", protectedByName["01_Dokumente"].Kind);
+        Assert.Equal("managed_folder", protectedByName["02_Bilder"].Kind);
+
+        ExecutionResult exec = OrganizerEngine.ExecutePlan(
+            dir,
+            analysis.Plan.Select(p => new ExecutionRequestItem(p.Filename, p.DestRelDir)).ToList());
+
+        Assert.Equal(2, exec.MovedCount);
+        Assert.True(File.Exists(Path.Combine(legacyInvoices, "Rechnung_2026.pdf")));
+        Assert.True(File.Exists(Path.Combine(legacyImages, "urlaub.jpg")));
+        Assert.False(Directory.Exists(Path.Combine(dir, "01_Documents")));
+        Assert.False(Directory.Exists(Path.Combine(dir, "02_Images")));
+    }
+
+    [Fact]
+    public void ClassifyFile_StudentStudyFilesAndAcademicFormats()
+    {
+        Assert.Equal("01_Documents/Courses/CS101", OrganizerRules.ClassifyFile("CS101_Lecture_04_Trees.pdf").DestRelDir);
+        Assert.Equal("01_Documents/Lectures", OrganizerRules.ClassifyFile("CS101_Lecture_04_Trees.pdf", enableCourseFolders: false).DestRelDir);
+        Assert.Equal("01_Documents/Courses/MATH204", OrganizerRules.ClassifyFile("MATH-204_Assignment_01.pdf").DestRelDir);
+
+        Assert.Equal("01_Documents/Exams", OrganizerRules.ClassifyFile("Altklausur_Statistics_2025.pdf").DestRelDir);
+        Assert.Equal("01_Documents/Assignments", OrganizerRules.ClassifyFile("Übungsblatt_03_Linear_Algebra.pdf").DestRelDir);
+        Assert.Equal("01_Documents/Lectures", OrganizerRules.ClassifyFile("Vorlesung_02_Thermodynamik.pdf").DestRelDir);
+        Assert.Equal("01_Documents/Papers", OrganizerRules.ClassifyFile("Bachelor_Thesis_Draft.tex").DestRelDir);
+
+        Assert.Equal("01_Documents/Notes", OrganizerRules.ClassifyFile("Biology_Flashcards.apkg").DestRelDir);
+        Assert.Equal("01_Documents/Notes", OrganizerRules.ClassifyFile("Week04_Handwritten.xopp").DestRelDir);
+        Assert.Equal("01_Documents/Lectures", OrganizerRules.ClassifyFile("Algorithms_Textbook.epub").DestRelDir);
+
+        Assert.Equal("02_Images", OrganizerRules.ClassifyFile("system_diagram.drawio").DestRelDir);
+        Assert.Equal("05_Code_and_Data", OrganizerRules.ClassifyFile("regression_analysis.rmd").DestRelDir);
+        Assert.Equal("04_Archives_and_Installers", OrganizerRules.ClassifyFile("package.tar.zst").DestRelDir);
+    }
+
+    [Fact]
+    public void ClassifyFile_ShortKeywordsAvoidFalsePositives()
+    {
+        Assert.Equal("01_Documents", OrganizerRules.ClassifyFile("standard_reference.pdf").DestRelDir);
+        Assert.Equal("01_Documents", OrganizerRules.ClassifyFile("collaborate_overview.pdf").DestRelDir);
+
+        Assert.Equal("01_Documents/Contracts", OrganizerRules.ClassifyFile("NDA_Vendor_2026.pdf").DestRelDir);
+        Assert.Equal("01_Documents/Assignments", OrganizerRules.ClassifyFile("Lab_01_Chemistry.pdf").DestRelDir);
+        Assert.Equal("01_Documents/Lectures", OrganizerRules.ClassifyFile("VL03_Algorithms.pdf").DestRelDir);
+        Assert.Equal("01_Documents/Assignments", OrganizerRules.ClassifyFile("HW2_Calculus.pdf").DestRelDir);
+
+        // Calendar year separated by '_' must not become a course folder like ECON2025.
+        Assert.Equal("01_Documents/Notes", OrganizerRules.ClassifyFile("ECON_2025_Summary.pdf").DestRelDir);
+    }
+
+    [Fact]
+    public void AnalyzeDirectory_CourseCodeAutoGrouping()
+    {
+        string dir = CreateSubDir("course_grouping");
+        File.WriteAllBytes(Path.Combine(dir, "CS101_Slides_01.pdf"), Encoding.UTF8.GetBytes("cs101-slides"));
+        File.WriteAllBytes(Path.Combine(dir, "MATH204_Worksheet.docx"), Encoding.UTF8.GetBytes("math204-ws"));
+        File.WriteAllBytes(Path.Combine(dir, "Altklausur_Mathe_2024.pdf"), Encoding.UTF8.GetBytes("math-exam"));
+
+        AnalysisResult analysis = OrganizerEngine.AnalyzeDirectory(dir, enableSubfolders: true, enableCourseFolders: true);
+        Dictionary<string, PlanItem> byName = analysis.Plan.ToDictionary(p => p.Filename, StringComparer.Ordinal);
+
+        Assert.Equal("01_Documents/Courses/CS101", byName["CS101_Slides_01.pdf"].DestRelDir);
+        Assert.Equal("01_Documents/Courses/MATH204", byName["MATH204_Worksheet.docx"].DestRelDir);
+        Assert.Equal("01_Documents/Exams", byName["Altklausur_Mathe_2024.pdf"].DestRelDir);
+
+        Assert.Contains(analysis.AvailableDestinations, d => d.DestRelDir == "01_Documents/Courses/CS101");
+        Assert.Contains(analysis.AvailableDestinations, d => d.DestRelDir == "01_Documents/Courses/MATH204");
+
+        ExecutionResult exec = OrganizerEngine.ExecutePlan(
+            dir,
+            analysis.Plan.Select(p => new ExecutionRequestItem(p.Filename, p.DestRelDir)).ToList());
+        Assert.Equal(3, exec.MovedCount);
+        Assert.True(File.Exists(Path.Combine(dir, "01_Documents", "Courses", "CS101", "CS101_Slides_01.pdf")));
+        Assert.True(File.Exists(Path.Combine(dir, "01_Documents", "Courses", "MATH204", "MATH204_Worksheet.docx")));
+        Assert.True(File.Exists(Path.Combine(dir, "01_Documents", "Exams", "Altklausur_Mathe_2024.pdf")));
+
+        string cfgPath = Path.Combine(dir, "rules_roundtrip.json");
+        OrganizerRules.SaveConfig(cfgPath, new OrganizerConfig
+        {
+            EnableSubfolders = true,
+            EnableCourseFolders = false,
+            SubfolderRules = OrganizerRules.CreateMinimalDocSubfolderRules(),
+        });
+        OrganizerConfig loaded = OrganizerRules.LoadConfig(cfgPath);
+        Assert.False(loaded.EnableCourseFolders);
+        Assert.True(loaded.EnableSubfolders);
+    }
 }

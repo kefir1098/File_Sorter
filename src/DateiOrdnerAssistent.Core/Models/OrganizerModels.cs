@@ -8,6 +8,9 @@ public sealed class OrganizerConfig
     [JsonPropertyName("enable_subfolders")]
     public bool EnableSubfolders { get; set; } = true;
 
+    [JsonPropertyName("enable_course_folders")]
+    public bool EnableCourseFolders { get; set; } = true;
+
     [JsonPropertyName("subfolder_rules")]
     public Dictionary<string, List<string>> SubfolderRules { get; set; } = new(System.StringComparer.Ordinal);
 }
